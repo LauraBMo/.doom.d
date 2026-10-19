@@ -155,7 +155,7 @@
        ;;javascript        ; all(hope(abandon(ye(who(enter(here))))))
        ;; (julia +lsp +tree-sitter) ; a better, faster MATLAB
        (julia +lsp) ; a better, faster MATLAB
-       ;; julia             ; a better, faster MATLAB ; not +lsp flag in order to use eglot
+       ;; julia             ; a better, faster MATLAB ; without +lsp it would use eglot
        ;; (kotlin +lsp)            ; a better, slicker Java(Script)
        (latex +cdlatex +lsp)  ; writing papers in Emacs has never been so fun ; texlab, via lsp-mode
        ;; (latex +cdlatex)  ; writing papers in Emacs has never been so fun ; no LSP
@@ -173,7 +173,6 @@
         +noter            ; Enables org-noter integration. Keeps notes in sync with a document.
         ;; +jupyter          ; ipython/jupyter support for babel
         +pandoc           ; export-with-pandoc support
-        +pomodoro         ; be fruitful with the tomato technique
         +present) ;; +pretty ; +roam ; using org-mode for presentations
        ;;WARNING (:lang perl) module was moved to (:lang raku)
        ;; perl              ; write code no one else can comprehend
@@ -197,7 +196,7 @@
        ;;solidity          ; do you need a blockchain? No.
        ;;swift             ; who asked for emoji variables?
        ;;terra             ; Earth and Moon in alignment for performance.
-       (web +html +css)    ; the tubes
+       (web)               ; the tubes
        yaml              ; JSON, but readable
        ;;zig               ; C, but simpler
 
@@ -216,7 +215,7 @@
 
        :config
        literate
-       (default +bindings +snippets +evil-commands +smartparens)
+       (default +bindings +smartparens)
        )
 
 ;; See https://github.com/hlissner/doom-emacs/issues/401

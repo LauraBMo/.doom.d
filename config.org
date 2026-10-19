@@ -120,6 +120,12 @@ good ten seconds to do by hand.
 
 * Files' header
 ** Lexical binding
+
+This cookie must stay the *first line* of the tangled =config.el=: Emacs reads file-local
+variables from line 1 only, and tangling concatenates block bodies in order.  So no
+=#+begin_src= may be added above this one — a block here would silently strip lexical
+binding from the whole generated file, with no error anywhere.  (REVIEW.org, F-A14.)
+
 #+begin_src elisp
 ;;; -*- lexical-binding: t; -*-
 #+end_src
@@ -180,7 +186,10 @@ good ten seconds to do by hand.
 *** Disable packages
 #+begin_src elisp :tangle packages.el
 ;; (disable-packages! forge cua preview flyspell-lazy)
-(disable-packages! forge cua preview elfeed-goodies)
+;; Only the real one is kept: `preview' is a Doom package, and disabling it removes the
+;; LaTeX live preview.  `forge' is declared only under the off `+forge' flag,
+;; `elfeed-goodies' is not a Doom package, and `cua' is built in.  (REVIEW.org F-F6.)
+(disable-packages! preview)
 #+end_src
 
 * Change a few defaults
@@ -191,6 +200,8 @@ good ten seconds to do by hand.
  ;; Personal data
  user-full-name "Laura Brustenga i Moncusí"
  user-mail-address "laurea987@gmail.com"
+ ;; Deliberate: this re-homes every package's cache into DOOMDIR/local/, which the
+ ;; .gitignore entries for recentf/session/tramp already account for.  (REVIEW.org F-A12.)
  user-emacs-directory "~/.config/doom/local/"
 
  ;; Scratch buffer
@@ -274,6 +285,9 @@ good ten seconds to do by hand.
 #+begin_src elisp
 (setq +dashboard-menu-sections
       '(
+        ;; The commented entries below are historical: they need `all-the-icons', which is
+        ;; not installed here (the live ones use `nerd-icons'), or modules that are off.
+        ;; (REVIEW.org F-A8.)
         ;; ("Load workspace"
         ;;  :icon
         ;;  (all-the-icons-octicon "rocket" :face '+dashboard-menu-title)
@@ -288,10 +302,10 @@ good ten seconds to do by hand.
          :when (file-exists-p (expand-file-name "~/Dropbox/Org/my.org"))
          :action brust-open-my-org)
         ;; :action (lambda nil (open-file (expand-file-name "~/Dropbox/Org/my.org"))))
-        ("Email"
-         :icon (nerd-icons-octicon "nf-oct-calendar" :face '+dashboard-menu-title)
+        ;; ("Email"
+        ;;  :icon (nerd-icons-octicon "nf-oct-calendar" :face '+dashboard-menu-title)
          ;; :icon (all-the-icons-octicon "mail" :face 'font-lock-keyword-face)
-         :action mu4e)
+         ;; :action mu4e)
         ;; ("Open register" :icon
         ;;  (all-the-icons-octicon "bookmark" :face '+dashboard-menu-title)
         ;;  :action jump-to-register)
@@ -354,7 +368,8 @@ good ten seconds to do by hand.
 
 ** Delete selection on type.
 #+BEGIN_SRC elisp
-(add-hook! 'emacs-startup-hook (delete-selection-mode 1))
+;; (add-hook! 'emacs-startup-hook (delete-selection-mode 1))  ; inert under evil: Doom
+;; already drives it per insert-state entry and exit.  (REVIEW.org F-A13.)
 ;; (setq delete-selection-save-to-register 'kill-ring)
 #+END_SRC
 ** Faces
@@ -386,11 +401,11 @@ rule by rule, is in CONFIG-NOTES.org.)
 
 #+begin_src elisp
 (add-to-list 'load-path (expand-file-name "~/src/lisp/onlytwo.el/"))
-(require 'onlytwo)
-
-(setq onlytwo-in-place-modes '(helpful-mode julia-help-mode +dashboard-mode)
-      onlytwo-full-frame-modes '(dired-mode ibuffer-mode elfeed-search-mode))
-(onlytwo-mode +1)
+;; Guarded (REVIEW.org F-F5): a moved checkout must not abort the rest of config.el.
+(when (require 'onlytwo nil t)
+  (setq onlytwo-in-place-modes '(helpful-mode julia-help-mode +dashboard-mode)
+        onlytwo-full-frame-modes '(dired-mode ibuffer-mode elfeed-search-mode))
+  (onlytwo-mode +1))
 #+end_src
 
 ** Killing a buffer must always work
@@ -469,7 +484,8 @@ Define my own mode [[file:~/src/lisp/total-line-number.el/][total-line-number.el
 (defun brust-mode-line-set-number-modes nil
   (add-to-list 'load-path (expand-file-name "~/src/lisp/total-line-number.el/"))
   (require 'total-line-number)
-  (doom-modeline +1)
+  ;; `(doom-modeline +1)' was here, and did nothing: `doom-modeline' is not a toggle, it
+  ;; looks up a *named* modeline.  (REVIEW.org F-A10.)
   (total-line-number-mode +1)
   ;; doom-modeline-buffer-encoding nil
   (line-number-mode -1)
@@ -558,8 +574,10 @@ Editing =.bib= files.
         bibtex-align-at-equal-sign t)
 
   ;; How to format entries
-  ;; No required fields
-  (setf (alist-get 'required-fields bibtex-entry-format nil 'remove) nil)
+  ;; No required fields.  `bibtex-entry-format' is a flat list of symbols, so remove the
+  ;; symbol itself; the `setf' on `alist-get' that used to be here was a no-op on a list
+  ;; (REVIEW.org F-A3).
+  (setq bibtex-entry-format (delq 'required-fields bibtex-entry-format))
   (setq bibtex-entry-format
         (append '(whitespace
                   realign
@@ -618,6 +636,8 @@ The package bibretrive is a mess, but it works for MathSciNet.
 
 #+begin_src elisp
 (use-package! biblio
+  ;; Deferred: biblio's commands are autoloaded.
+  :defer t
   :config
   (setq biblio-crossref-user-email-address user-mail-address)
   (add-to-list 'biblio-selection-mode-actions-alist
@@ -797,7 +817,7 @@ Maintaining notes.org
 #+end_src
 
 ** Completion environment
-[[file:~/.emacs.d/modules/completion/vertico/README.org::*Table of Contents][Vertico module's README]]
+[[file:~/.config/emacs/modules/completion/vertico/README.org::*Table of Contents][Vertico module's README]]
 *** Bindings
 
 #+begin_src elisp
@@ -874,19 +894,25 @@ Maintaining notes.org
 With prefix argument all files (hidden, .gitignoreds, ....) are shown as candidates.
 
 #+begin_src elisp
-(defun brust-vertico/find-file-in--add-hidden-files-option (orig-fun &rest args)
-  (if current-prefix-arg
-      (let ((+vertico-consult-fd-args "fdfind --color=never -i -H -I --regex "))
-        (apply orig-fun args))
-    (apply orig-fun args)))
-
-(advice-add '+vertico/find-file-in :around #'brust-vertico/find-file-in--add-hidden-files-option)
+;; Parked 2026-10-16 (REVIEW.org F-A2): `+vertico/find-file-in' does not exist in this
+;; Doom, and `+vertico-consult-fd-args' is now `consult-fd-args', so this advice could
+;; never fire.  Kept in situ for reference; the live path is the advice further down.
+;; (defun brust-vertico/find-file-in--add-hidden-files-option (orig-fun &rest args)
+;;   (if current-prefix-arg
+;;       (let ((+vertico-consult-fd-args "fdfind --color=never -i -H -I --regex "))
+;;         (apply orig-fun args))
+;;     (apply orig-fun args)))
+;;
+;; (advice-add '+vertico/find-file-in :around #'brust-vertico/find-file-in--add-hidden-files-option)
 ;; (advice-remove '+vertico/find-file-in #'brust-vertico/find-file-in-add-hidden-files-option)
 
 (defun brust-doom-project-find-file--add-hidden-files-option (orig-fun &rest args)
-  (and current-prefix-arg
-       (+vertico/find-file-in default-directory)
-       t))
+  "With a prefix argument, offer every file: hidden and gitignored included."
+  (if (and current-prefix-arg (fboundp 'consult-fd))
+      (let ((consult-fd-args "fdfind --color=never -i -H -I --regex "))
+        (consult-fd default-directory)
+        t)
+    (apply orig-fun args)))
 
 ;; (advice-remove 'doom-project-find-file #'brust-doom-project-find-file--add-hidden-files-option)
 ;; (advice-add 'doom-project-find-file :around #'brust-doom-project-find-file--add-hidden-files-option)
@@ -933,7 +959,8 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
       "<right>" #'corfu-quit
       "M-j" #'corfu-scroll-down
       "M-k" #'corfu-scroll-up
-      :i "TAB" #'corfu-insert-separator
+      ;; No `:i "TAB"' here: it collided with Doom's own `:gi "TAB"' and made the two
+      ;; `+corfu-want-tab-prefer-…' flags above do nothing.  (REVIEW.org F-A9.)
       )
 #+end_src
 
@@ -972,39 +999,52 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
 *** Vertico multiform (minibuffer views per command and category)
 
 #+begin_src elisp
-;; Categories: apply to all commands of a type
-(setq vertico-multiform-categories
-  `((file
-     (vertico-sort-function . vertico-sort-directories-first)
-     (+vertico-transform-functions . +vertico-highlight-directory)
-     (:keymap . vertico-directory-map))
-    (buffer flat (vertico-cycle . t))
-    (jinx buffer ,(lambda (_) (text-scale-set -1))
-     (vertico-buffer-display-action . (display-buffer-in-direction))
-     (direction . right)
-     (window-width . 0.35))
-    (symbol (vertico-sort-function . vertico-sort-alpha))
-    (recentf reverse (vertico-count . 20))
-    )) ; Fallback for everything else
+;; These settings must run *after* the package loads.  Doom's own vertico module adds a
+;; `file' entry and an `execute-extended-command' entry to these two lists with
+;; `add-to-list' when `vertico-multiform' loads — i.e. after this file — and those entries
+;; are not `equal' to ours, so Doom's land in front and win, because
+;; `vertico-multiform--lookup' takes the first match.  Set at startup, everything below
+;; was silently shadowed.  (REVIEW.org F-A1.)
+(after! vertico-multiform
+  ;; Categories: apply to all commands of a type
+  (setq vertico-multiform-categories
+    `((file
+       (vertico-sort-function . vertico-sort-directories-first)
+       (+vertico-transform-functions . +vertico-highlight-directory-fn)
+       (:keymap . vertico-directory-map))
+      (buffer flat (vertico-cycle . t))
+      (jinx buffer ,(lambda (_) (text-scale-set -1))
+       ;; `direction'/`window-width' are not settings of their own: vertico-multiform
+       ;; reads a bare cons as a buffer-local *variable*.  They belong inside the action.
+       ;; (REVIEW.org F-A5.)
+       (vertico-buffer-display-action .
+        (display-buffer-in-direction (direction . right) (window-width . 0.35))))
+      (symbol (vertico-sort-function . vertico-sort-alpha))
+      (recentf reverse (vertico-count . 20))
+      )) ; Fallback for everything else
 
-;; Commands: override categories for specific functions
-(setq vertico-multiform-commands
-  '(;; ("flyspell-correct-*" grid reverse)
-    ("consult-org-*" buffer indexed)
-    ("+*grep" buffer
-     (vertico-buffer-display-action . (display-buffer-reuse-window)))
-    ;; (consult-grep buffer
-    ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
-    ;; (consult-git-grep buffer
-    ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
-    ;; (consult-ripgrep buffer
-    ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
-    (org-refile grid reverse indexed)
-    (consult-imenu buffer indexed)
-    (execute-extended-command unobtrusive
-     (:keymap "X" execute-extended-command-for-buffer))
-    (describe-symbol
-     (vertico-sort-function . vertico-sort-alpha))))
+  ;; Commands: override categories for specific functions
+  (setq vertico-multiform-commands
+    '(;; ("flyspell-correct-*" grid reverse)
+      ("consult-org-*" buffer indexed)
+      ("+*grep" buffer
+       (vertico-buffer-display-action . (display-buffer-reuse-window)))
+      ;; (consult-grep buffer
+      ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
+      ;; (consult-git-grep buffer
+      ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
+      ;; (consult-ripgrep buffer
+      ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
+      (org-refile grid reverse indexed)
+      (consult-imenu buffer indexed)
+      ;; Keep Doom's own transform: Doom's `use-package! vertico-multiform :config'
+      ;; contributes `+vertico-highlight-enabled-mode-fn' to this same entry, and the
+      ;; `setq' above now replaces that list instead of being shadowed by it.
+      (execute-extended-command unobtrusive
+       (+vertico-transform-functions . +vertico-highlight-enabled-mode-fn)
+       (:keymap "X" execute-extended-command-for-buffer))
+      (describe-symbol
+       (vertico-sort-function . vertico-sort-alpha)))))
 #+end_src
 
 ** File templates
@@ -1064,13 +1104,15 @@ You can make a TODO item by simply writing
   (setq hl-todo-highlight-punctuation ":"
         hl-todo-wrap-movement t
         hl-todo-color-background nil
+        ;; Append rather than replace: Doom's own list is what highlights
+        ;; HACK/FIXME/REVIEW/NOTE/DEPRECATED/BUG/XXX.  (REVIEW.org F-A7.)
         hl-todo-keyword-faces
-        `(
-          ("TODO"     . '(warning bold))
-          ("DONE"     . "#afd8af")
-          ("DOING"    . "#4169e1")
-          ("CANCELED" . "#708090")
-          ))
+        (append
+         `(("TODO"     . '(warning bold))
+           ("DONE"     . "#afd8af")
+           ("DOING"    . "#4169e1")
+           ("CANCELED" . "#708090"))
+         hl-todo-keyword-faces))
   )
 ;; TODO::: ::DONE:: ::DOING:: ::CANCELED::
 #+end_src
@@ -1426,9 +1468,12 @@ From the PDF specification 1.7:
   :n "j" #'jinx-correct-word
   :n "k" #'jinx-correct-nearest)
  ;; Binding for buffers
- (:map doom-leader-buffer-map
-  ;; :desc "Ibuffer"     :n "i" #'+ibuffer/open-for-current-workspace
-  :desc "Ibuffer all" :n "i" #'ibuffer)
+ ;; Dropped 2026-10-16 (REVIEW.org F-B1): `doom-leader-buffer-map' does not exist in Doom
+ ;; 2.2.4 — the buffer keys live in the leader map under "b" — so this could never fire,
+ ;; and Doom already binds SPC b i to `ibuffer'.  Kept in situ for reference.
+ ;; (:map doom-leader-buffer-map
+ ;;  ;; :desc "Ibuffer"     :n "i" #'+ibuffer/open-for-current-workspace
+ ;;  :desc "Ibuffer all" :n "i" #'ibuffer)
  (:leader
   :desc "locleader" "SPC" nil ;; Unbind "SPC SPC"
   :desc "Delete other windows" "w 0" #'delete-other-windows
@@ -1442,8 +1487,8 @@ From the PDF specification 1.7:
    :desc "visual rx replace" "%"    #'vr/query-replace
    :desc "macro insert str"  "<f3>" #'kmacro-query-my
    :desc "jinx & abbrev"     "i"    #'brust-jinx-word-then-abbrev
-   "1" #'zoom-out ;; enlarge font
-   "2" #'zoom-in ;; reduce font
+   "1" #'zoom-out ;; reduce font
+   "2" #'zoom-in ;; enlarge font
    ))
  )
 #+end_src
@@ -1502,13 +1547,20 @@ From the PDF specification 1.7:
 
 ** Change font size
 #+begin_src elisp
+;; These used to mutate the `default' face directly, which bypassed `text-scale-mode' — so
+;; per-buffer scaling, vc-gutter's scale calculation and `(text-scale-set -1)' did not
+;; track what you saw.  `global-text-scale-adjust' is the supported way to scale
+;; everything.  (REVIEW.org F-F4.)  Old bodies, kept for reference:
+;;   (set-face-attribute 'default nil :height (+ (face-attribute 'default :height) 10))
 (defun zoom-in nil
+  "Enlarge the font in every buffer."
   (interactive)
-  (set-face-attribute 'default nil :height (+ (face-attribute 'default :height) 10)))
+  (global-text-scale-adjust 1))
 
 (defun zoom-out nil
+  "Shrink the font in every buffer."
   (interactive)
-  (set-face-attribute 'default nil :height (- (face-attribute 'default :height) 10)))
+  (global-text-scale-adjust -1))
 #+end_src
 
 ** Close<->open parents
@@ -1762,7 +1814,12 @@ A handy function for customization (from Singular web page).
 #+END_SRC
 ** Delete region advise
 
-#+begin_src elisp
+Parked 2026-10-16 (REVIEW.org F-B4): nothing in this config uses the value returned by
+`delete-region', and Emacs already ships `delete-and-extract-region' for the case that does
+want the string.  So this was a global `:around' on a core primitive — every deletion in
+every buffer routed through Lisp — for nothing.  Parked rather than deleted, in situ.
+
+#+begin_src elisp :tangle no
 (defun brust-return-buffer-substring-advice (orig-fun &rest args)
   "Same as 'delete-region' but returns the deleted string"
   (let ((str (apply 'buffer-substring args)))
@@ -2002,19 +2059,37 @@ Mouse wheel: try it with S and C
 
 *** Keybindings
 #+BEGIN_SRC elisp
-(global-set-key [mouse-4] 'down-slightly)
-(global-set-key [mouse-5] 'up-slightly)
-
-(global-set-key [S-mouse-4] 'down-one)
-(global-set-key [S-mouse-5] 'up-one)
-
-(global-set-key [C-mouse-4] 'down-a-lot)
-(global-set-key [C-mouse-5] 'up-a-lot)
+(map! ;; Through `map!' rather than `global-set-key', so these get which-key entries and
+      ;; Doom's own binding machinery.  (REVIEW.org F-B10.)
+      [mouse-4]   #'down-slightly
+      [mouse-5]   #'up-slightly
+      [S-mouse-4] #'down-one
+      [S-mouse-5] #'up-one
+      [C-mouse-4] #'down-a-lot
+      [C-mouse-5] #'up-a-lot)
 #+END_SRC
 
 ** Narrow or widen dwin
 There's a nice helper from [[http://endlessparentheses.com/emacs-narrow-or-widen-dwim.html][Endless Parentheses]] that defines a do-what-I-mean version
 of the narrow-or-widen so I don't have to keep remembering which is which.
+
+Its fallback branch needs `brust-narrow-to-paragraph', restored here from the old pre-Doom
+config.  It was lost in the move, and it had never run there either: the definition sat
+under a =COMMENT= headline, so =org-babel-tangle= skipped it and the old =init.el= held the
+call without the definition — the same mechanism as the Ledger chapter.  (REVIEW.org
+F-B2/§9.5.)
+
+#+BEGIN_SRC elisp
+(defun brust-narrow-to-paragraph nil
+  "Narrow to the paragraph around point."
+  (interactive)
+  (save-excursion
+    (backward-paragraph)
+    (let ((-pos (point)))
+      (forward-paragraph)
+      (narrow-to-region -pos (point)))))
+#+END_SRC
+
 #+BEGIN_SRC elisp
 (defun endless/narrow-or-widen-dwim (args)
   "Widen if buffer is narrowed, narrow-dwim otherwise.
@@ -2303,7 +2378,7 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
      ((not (< beg end))
       (insert (cdr brust-cycle-whitespace--context))
       (goto-char (car brust-cycle-whitespace--context))
-      (setq cycle-spacing--context nil))
+      (setq brust-cycle-whitespace--context nil))
      ;; Intermadiate calls (and (equal last-command this-command) (< beg end))
      (t
       (delete-region beg end)
@@ -2326,10 +2401,8 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
    org-return-follows-link t
    org-hide-leading-stars nil
    org-ellipsis " ↴")
-  (add-hook! 'org-mode-hook
-    (setq
-     org-hide-leading-stars nil
-     org-src-window-setup #'current-window))
+  ;; (REVIEW.org F-C10) an `add-hook!' here re-set those two *global* defcustoms once
+  ;; per org buffer, although they are already set a few lines above.  Removed.
   (map! :map org-mode-map
         "<" 'brust-org<
         (:localleader
@@ -2406,6 +2479,22 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
 
 ** Captures
 #+BEGIN_SRC elisp
+;; Defined *before* the capture templates below, which interpolate them at load time with
+;; `,'.  They used to sit further down this file; that worked only because org loads
+;; lazily, and it would signal `void-variable' the moment org loaded first.
+;; (REVIEW.org F-C14.)
+(defvar my/org-ledger-card-template
+  "%(org-read-date) %^{Payee}
+       Expenses:%^{Account}  €%^{Amount}
+       Liabilities:DebidCard:Mediolanum"
+  "Template for devid card transaction with ledger.")
+
+(defvar my/org-ledger-cash-template
+  "%(org-read-date) * %^{Payee}
+       Expenses:%^{Account}  €%^{Amount}
+       Assets:Cash:Wallet"
+  "Template for cash transaction with ledger.")
+
 (after! org
   (setq org-capture-templates
         (append
@@ -2430,19 +2519,25 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
             ,my/org-ledger-cash-template
             :empty-lines 1
             :immediate-finish t)
-           ;; Hugo
-           ("h" "Hugo post"
-            entry
-            ;; It is assumed that below file is present in `org-directory'
-            ;; and that it has a "Blog Ideas" heading. It can even be a
-            ;; symlink pointing to the actual location of all-posts.org!
-            (file+olp "my.org" "Blog Ideas")
-            (function org-hugo-new-subtree-post-capture-template))))))
+           ;; Hugo — parked 2026-10-16 (REVIEW.org F-C2): needs ox-hugo (for
+           ;; `org-hugo-slug') and a `date' binding, neither of which exists here.
+           ;; The function below is parked with it.
+           ;; ("h" "Hugo post"
+           ;;  entry
+           ;;  ;; It is assumed that below file is present in `org-directory'
+           ;;  ;; and that it has a "Blog Ideas" heading. It can even be a
+           ;;  ;; symlink pointing to the actual location of all-posts.org!
+           ;;  (file+olp "my.org" "Blog Ideas")
+           ;;  (function org-hugo-new-subtree-post-capture-template))
+           ))))
 #+END_SRC
 
 *** Functions
 **** Hugo
-#+begin_src elisp
+Parked 2026-10-16 (REVIEW.org F-C2): the "h" capture template that used it is parked too —
+it needs ox-hugo (`org-hugo-slug') and `date', neither of which exists in this config.
+
+#+begin_src elisp :tangle no
 ;; Populates only the EXPORT_FILE_NAME property in the inserted headline.
 (defun org-hugo-new-subtree-post-capture-template ()
   "Returns `org-capture' template string for new Hugo post.
@@ -2476,7 +2571,10 @@ See `org-capture-templates' for more information."
 #+end_src
 
 **** Ledger
-#+begin_src elisp
+Moved 2026-10-16 (REVIEW.org F-C14) to just above the capture templates, which interpolate
+these two at load time.  The copy stays here, parked, so the section still reads whole.
+
+#+begin_src elisp :tangle no
 (defvar my/org-ledger-card-template
   "%(org-read-date) %^{Payee}
        Expenses:%^{Account}  €%^{Amount}
@@ -2604,7 +2702,18 @@ If INTERACTIVE is nil the function acts like a Capf."
           (symbol (cdr keysymbol)))
       `(,(format "^\\(\\*\\{%s\\}\\) " key)
         (1
-         (progn (compose-region (match-beginning 1) (match-end 1) ,symbol) nil)
+         (progn
+           ;; Doom's org module sets `org-hide-leading-stars' to t, so the star run
+           ;; begins with the `org-hide' face (foreground = background) and the
+           ;; composed glyph takes the face of the run's first character -- deeper
+           ;; headlines were invisible except on the cursor line.  Give the run the
+           ;; headline's own face, from the star count rather than from the buffer:
+           ;; on the first fontification the face past the stars is not set yet.
+           (put-text-property
+            (match-beginning 1) (match-end 1) 'face
+            (intern (format "org-level-%d" (min (length (match-string 1)) 8))))
+           (compose-region (match-beginning 1) (match-end 1) ,symbol)
+           nil)
          append))))
 
   (font-lock-add-keywords            ;; A bit silly but my headers are now
@@ -2802,19 +2911,61 @@ and execute the src blocs of code in that process.
 
 ;; File types
 (add-to-list 'auto-mode-alist '("\\.sty\\'"  . LaTeX-mode))
-(add-to-list 'auto-mode-alist '("\\.tex\\'"  . LaTeX-mode))
+;; No `.tex' entry: AUCTeX installs that remap itself on Emacs 30.  (REVIEW.org F-C13.)
+
+;; The LaTeX settings live in their own org file, which stays the single readable source.
+;; Each of its three chapters tangles to its own .el (see the =:header-args: :tangle=
+;; properties in that file) and is required here, at exactly the moment the old runtime
+;; `eval-region' used to run.  (REVIEW.org F-C8.)
+(add-to-list 'load-path (expand-file-name "local/lisp/" doom-user-dir))
+
+(defun brust-latex-tangle-h (&rest _)
+  "Tangle the LaTeX chapters out of their own org file."
+  (interactive)
+  (org-babel-tangle-file
+   (expand-file-name "local/lisp/brusts-latex-config.org" doom-user-dir)))
+
+(defun brust-latex-tangle-on-save-h ()
+  "Keep the tangled LaTeX chapters current when their org source is saved."
+  (when (and buffer-file-name
+             (string-equal (file-truename buffer-file-name)
+                           (file-truename (expand-file-name
+                                           "local/lisp/brusts-latex-config.org"
+                                           doom-user-dir))))
+    (brust-latex-tangle-h)))
+
+(add-hook 'after-save-hook #'brust-latex-tangle-on-save-h)
+
+(defun brust-latex-load (feature)
+  "Load the LaTeX chapter FEATURE, tangling the org source first if it is out of date.
+`load', not `require': the tangled files are plain collections of definitions with no
+`provide' form, and re-loading is what lets `M-x doom/reload' pick up chapter edits."
+  (let* ((org (expand-file-name "local/lisp/brusts-latex-config.org" doom-user-dir))
+         (el  (expand-file-name (format "local/lisp/%s.el" feature) doom-user-dir)))
+    (when (or (not (file-exists-p el))
+              (time-less-p (file-attribute-modification-time (file-attributes el))
+                           (file-attribute-modification-time (file-attributes org))))
+      (brust-latex-tangle-h))
+    (unless (file-exists-p el)
+      (error "Tangling %s produced no %s" org el))
+    (load el nil 'nomessage)))
 
 (after! latex
   ;; Add hooks and some basic variables declations
-  (add-hook 'LaTeX-mode-hook #'brust-LaTeX--hook t)
+  ;; (add-hook 'LaTeX-mode-hook #'brust-LaTeX--hook t)
   ;; ::TODO Mirà que conecta el customize-map-.... de outline.
 
   ;; Doom stuff
-  (add-hook 'TeX-mode-hook #'TeX-fold-mode)
+  ;; `TeX-fold-mode' only enables the minor mode; what it folds at open time is
+  ;; `TeX-fold-buffer'.  `TeX-fold-auto' is the other half: fold a construct as it
+  ;; is inserted, org-like.
+  (setq TeX-fold-auto t)
+  (add-hook 'TeX-mode-hook
+            (lambda ()
+              (TeX-fold-mode 1)
+              (TeX-fold-buffer)))
 
-  ;; Settings
-  ;; Config options
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-latex-config.org" "Config" t)
+  (brust-latex-load 'brusts-latex-config)
   )
 #+END_SRC
 
@@ -2822,14 +2973,16 @@ and execute the src blocs of code in that process.
 Add interactive TOC and references manager at .tex files.
 #+begin_src elisp
 (after! (latex reftex)
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-latex-config.org" "RefTeX" t)
+  (brust-latex-load 'brusts-latex-reftex)
 
   (add-hook! 'reftex-select-label-mode-hook
     (map! :map reftex-select-label-mode-map
           :e "j"  #'reftex-select-next
           :e "k"  #'reftex-select-previous))
 
-  (setq reftex-toc-mode-hook nil) ;; +ref.el in modules/lang/latex
+  ;; The `(setq reftex-toc-mode-hook nil)' that used to stand here is gone: it discarded
+  ;; Doom's own `reftex-toc-rescan' member, so the TOC could show a stale tree.
+  ;; (REVIEW.org F-C7.)
   (add-hook! 'reftex-toc-mode-hook
     (map! :map 'local
           :e "j"   #'next-line
@@ -2849,7 +3002,7 @@ Add interactive TOC and references manager at .tex files.
 ** CDLaTeX
 #+begin_src elisp
 (after! (latex cdlatex)
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-latex-config.org" "cdLaTeX" t))
+  (brust-latex-load 'brusts-latex-cdlatex))
 #+end_src
 ** Bratex
 *** Package
@@ -3300,7 +3453,8 @@ Bad
   ;; `vterm-eval-cmds' at startup.  Deferred, a REPL started before the load has
   ;; no handler, and vterm drops its escape with "Failed to find command".
   :demand t
-  :hook (julia-ts-mode . julia-repl-mode)
+  ;; No `:hook' here: `+tree-sitter' is off, so `julia-ts-mode' cannot exist in this
+  ;; config, and Doom already hooks it.  (REVIEW.org F-D7.)
   )
 ;; :config
 ;; (setq julia-repl-executable-records '((default "julia" :basedir "/Users/foo/applications/julia10/usr/share/julia/base/")
@@ -3328,7 +3482,9 @@ Bad
 ;; :lang ess.
 ;; (defvar inferior-julia-program-name (or (executable-find "julia") "julia"))
 ;; Now I use "juliaup", so ...
-(defvar inferior-julia-program-name "julia")
+;; Inert: Doom's julia autoload already `defvar's this before the config loads, and
+;; `defvar' never assigns to an already-bound symbol.  (REVIEW.org F-D9.)
+;; (defvar inferior-julia-program-name "julia")
 
 (after! julia-repl
   (julia-repl-set-terminal-backend 'vterm)
@@ -3400,7 +3556,7 @@ cd ~/.config/emacs/.local/straight/repos/lsp-julia/languageserver/
 #+begin_src julia :results output :tangle no
 import Pkg
 # Pkg.add(name="LanguageServer", rev="master")
-Pkg.activate("~/.config/emacs/.local/straight/repos/lsp-julia/languageserver/")
+Pkg.activate(expanduser("~/.config/emacs/.local/straight/repos/lsp-julia/languageserver/"))
 # Pkg.activate("~/.config/emacs/.local/straight/build-29.4.50/lsp-julia/languageserver")
 Pkg.add(name="LanguageServer", rev="main")
 Pkg.add(name="SymbolServer", rev="master")
@@ -3411,15 +3567,16 @@ Pkg.add(name="SymbolServer", rev="master")
 # create_sysimage(:LanguageServer, sysimage_path="/path/to/languageserver.so")
 #+end_src
 
-This command should give no error: (from [[file:~/.emacs.d/modules/lang/julia/doctor.el][Julia module's doctor]])
+This command should give no error: (from [[file:~/.config/emacs/modules/lang/julia/doctor.el][Julia module's doctor]])
 
 #+begin_src bash :tangle no :results output
-julia --project=/home/laury/.emacs.d/.local/straight/repos/lsp-julia/languageserver --startup-file=no --history-file=no -e "using LanguageServer, SymbolServer"
+julia --project=/home/laury/.config/emacs/.local/straight/repos/lsp-julia/languageserver --startup-file=no --history-file=no -e "using LanguageServer, SymbolServer"
 #+end_src
 
 #+begin_src elisp
 (use-package! lsp-julia
-  ;; :after lsp
+  ;; Deferred: lsp-mode pulls it in on demand, via `lsp-client-packages'.
+  :defer t
   :init
   ;; (setq lsp-julia-default-environment "~/.julia/environments/v1.11"
   ;;       lsp-julia-package-dir nil
@@ -3427,8 +3584,9 @@ julia --project=/home/laury/.emacs.d/.local/straight/repos/lsp-julia/languageser
   ;; (setq lsp-julia-package-dir nil
   ;;       lsp-julia-flags '("--startup-file=no" "--history-file=no" "-J/home/laury/.julia/languageserver.so"))
   :config
-  (setq lsp-enable-folding t
-        lsp-julia-lint-nothingcomp nil ;; Do not check for nothing === something
+  ;; `lsp-enable-folding' is lsp-mode's own default, and the folding this config uses is
+  ;; hideshow, so the old clause did nothing.  (REVIEW.org F-D8.)
+  (setq lsp-julia-lint-nothingcomp nil ;; Do not check for nothing === something
         lsp-julia-format-indents nil
         lsp-julia-format-calls t
         lsp-julia-format-ops nil
@@ -3634,6 +3792,12 @@ up under the first name, each one but the last ending in a comma."
 This section provides an Ollama-Buddy role specialized for Julia programming.
 It can generate documentation and tests for Julia code using the deepseek-coder model.
 
+Parked 2026-10-16 (REVIEW.org F-D4/F-D13): every =#+begin_src= in this section is now
+=:tangle no= until ollama-buddy is either adopted or dropped.  The =package!= declaration
+further down stays live on purpose, so `doom sync` does not uninstall the package while you
+decide.  Parking also removes a startup cost: the =use-package!= was loading the package —
+and `org' with it — at every startup, since `:bind' alone does not imply `:defer'.
+
 ***** Ollama-Buddy-julia
 ****** COMMENT Get context function (for advenced use)
 Meanwhile, contex will be the selected text.
@@ -3705,7 +3869,7 @@ Uses `julia-mode' navigation when available, falls back to region."
             (user-error "Not in Julia mode and no active region"))))
 #+end_src
 ****** Prompts strings
-#+begin_src elisp
+#+begin_src elisp :tangle no
 (defgroup brust-ollama-buddy-julia nil
   "AI-powered coding assistance for Julia using Ollama."
   :group 'tools
@@ -3760,7 +3924,7 @@ EXPLANATION STANDARDS:
   :recipe (:host github :repo "captainflasmr/ollama-buddy"))
 #+end_src
 
-#+begin_src elisp
+#+begin_src elisp :tangle no
 ;;; Ollama Buddy Julia configuration
 (use-package! ollama-buddy
   :bind
@@ -3799,7 +3963,7 @@ EXPLANATION STANDARDS:
 ;;   (add-hook 'julia-mode-hook #'ollama-buddy-julia-setup))
 #+end_src
 
-#+begin_src elisp
+#+begin_src elisp :tangle no
 ;; Use the enhanced system prompt setting function
 (defun brust-julia-ai-setup nil
   (ollama-buddy--set-system-prompt-with-metadata julia-ai-system-prompt "Julia (main) System" "programmer")
@@ -3978,7 +4142,9 @@ clone a second one.
 
 #+begin_src elisp
 (add-to-list 'load-path (expand-file-name "~/src/lisp/julia-help.el/"))
-(require 'julia-help)
+;; Guarded (REVIEW.org F-F5): the mode map is checked where it is used, below, so a
+;; missing checkout costs the doc renderer only, not the rest of config.el.
+(require 'julia-help nil t)
 #+end_src
 
 Where a doc buffer lands is the window policy's business rather than the
@@ -4106,7 +4272,8 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 
 #+begin_src elisp
 ;; (add-load-path! "~/src/maplev-master/lisp")
-(autoload 'maplev-mode "maplev" "Maple editing mode" 'interactive)
+;; straight generates the `maplev-mode' autoload already; only the extension mapping is
+;; missing from it.  (REVIEW.org F-D12.)
 (add-to-list 'auto-mode-alist '("\\.mpl\\'" . maplev-mode))
 #+end_src
 
@@ -4196,8 +4363,7 @@ insert-state =<escape>= itself, so the old manual binding is gone.
   ;; turn on aut-new line
   (c-toggle-auto-newline 1)
   ;; tunr off hungry-delete
-  (c-toggle-hungry-state -1)
-  (company-mode -1))
+  (c-toggle-hungry-state -1))
 
 (add-hook 'c++-mode-hook #'brust-singular-mode-hook)
 
@@ -4216,12 +4382,14 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 #+begin_src elisp
 (map! (:map c++-mode-map
             "C-<return>" #'newline
-            "<return>" #'brust-singular-finish-line-singular-edit-mode
             (:localleader
+             ;; Singular's line finisher, moved off the shared `c++-mode-map' so Return is
+             ;; not hijacked in every C++ buffer.  (REVIEW.org F-D6.)
+             "<return>" #'brust-singular-finish-line-singular-edit-mode
              "<tab>" #'brust-singular-dynamic-complete
              "a"   #'singular-beginning-of-line
              "p"   #'brust-singular-add-print
-             "s"   #'brust-singular-add-std
+             "S"   #'brust-singular-add-std
              "SPC" #'brust-singular-eval-region-or-line
              ";" #'comment-region
              "b" #'brust-singular-eval-buffer
@@ -4483,6 +4651,15 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 #+END_SRC
 
 ** Macaulay2 M2
+:PROPERTIES:
+:header-args: :tangle no
+:END:
+
+Parked 2026-10-16 (REVIEW.org F-D2): Macaulay2 is not installed here and probably will not
+be.  Parking the subtree, not the blocks — the mechanism this config uses for "keep it,
+do not load it".  The indent helper below also calls `delete-white-space' (F-D3), which no
+longer exists anywhere, so none of this should load.
+
 *** Config.
 #+begin_src elisp
 ;; Setup M2.el for autoloading
@@ -4615,8 +4792,10 @@ No need since loading python with +conda in init.el.
 ** Abbrev's
 *** Setting
 #+BEGIN_SRC elisp
-(setq pre-abbrev-expand-hook (quote (ignore))
-      save-abbrevs 'silently)
+;; `pre-abbrev-expand-hook' is gone from Emacs — checked in 30.2: not defined, and the
+;; name is absent from abbrev.el.  The modern knob is `abbrev-expand-function', which is a
+;; *function* rather than a hook.  (REVIEW.org F-E7.)
+(setq save-abbrevs 'silently)
 (when (file-exists-p "~/Dropbox/config/abbrev-def.el")
   (setq abbrev-file-name "~/Dropbox/config/abbrev-def.el"))
 
@@ -4684,8 +4863,10 @@ abbrev makes that typo expand to the correction from then on."
 I need this to work with Git and branching.
 Auto refresh all buffers when files have changed on disk.
 #+BEGIN_SRC elisp
-(setq global-auto-revert-ignore-modes (quote (PDFView))
-      auto-revert-check-vc-info t)
+;; PDFs are not ignored: `global-auto-revert-mode' (enabled from the hook
+;; below, so init stays fast) is what refreshes a pdf-view buffer after
+;; latexmk rewrites it.
+(setq auto-revert-check-vc-info t)
 
 (add-hook! 'emacs-startup-hook (global-auto-revert-mode +1))
 #+END_SRC
@@ -4916,7 +5097,10 @@ FACE defaults to inheriting from default and highlight."
       remote-file-name-inhibit-cache nil
       tramp-completion-reread-directory-timeout nil
       auth-source-cache-expiry nil
-      tramp-ssh-controlmaster-options "" ;; See https://www.reddit.com/r/emacs/comments/fgl6gu/emacs_tramp_tricks/ and https://puppet.com/blog/speed-up-ssh-by-reusing-connections/
+      ;; A string is used verbatim as Tramp's ControlMaster options, so the empty string
+      ;; *disables* connection sharing — the opposite of what the old link suggested.
+      ;; Modern equivalent: `tramp-use-connection-share'.  (REVIEW.org F-E8.)
+      tramp-ssh-controlmaster-options ""
       tramp-verbose 1
       vc-ignore-dir-regexp
       (format "\\(%s\\)\\|\\(%s\\)"
@@ -5022,8 +5206,7 @@ FACE defaults to inheriting from default and highlight."
                       ("System" (name . "^\*.*\*$"))
                       )))
         ibuffer-sorting-mode 'alphabetic
-        ibuffer-expert t
-        ibuffer-hook nil)
+        ibuffer-expert t)
 
   (add-hook 'ibuffer-hook 'brust-ibuffer-setting)
 
@@ -5230,7 +5413,8 @@ back, switch =:tangle no= to =:tangle packages.el= / =:tangle config.el= and run
 ;; which is also what Doom already binds for helpful.  helpful needed its `g'
 ;; cleared for the same reason: it binds that key alone.
 (with-eval-after-load 'evil
-  (evil-make-overriding-map julia-help-mode-map 'normal)
+  (when (boundp 'julia-help-mode-map) ; absent if the ~/src checkout is missing (F-F5)
+    (evil-make-overriding-map julia-help-mode-map 'normal))
   (evil-make-overriding-map help-mode-map 'normal)
   (define-key help-mode-map (kbd "h")  #'help-go-back)
   (define-key help-mode-map (kbd "l")  #'help-go-forward)
@@ -5261,7 +5445,11 @@ Do not add single deleted chars to =kill-ring=
 [[https://github.com/LauraBMo/julia-help.el][julia-help]] buffers open in normal state under Evil, which shadows the
 mode map.  Give it precedence there.
 
-#+begin_src elisp
+Parked 2026-10-16 (REVIEW.org F-E12): this is the *same* call as the one made further up
+this page, in the evil block that also handles `help-mode-map' — that copy is the live one.
+Kept here, in situ.
+
+#+begin_src elisp :tangle no
 (with-eval-after-load 'evil
   (evil-make-overriding-map julia-help-mode-map 'normal))
 #+end_src
@@ -5305,10 +5493,14 @@ I just want auto format in a few modes.
   ;; '(tree-sitter-hl-face:comment tree-sitter-hl-face:string tree-sitter-hl-face:doc))))
 
   :config
-  ;; Fancy buffer view for jinx spelling corrections
-  (after! vertico-multiform
-    (add-to-list 'vertico-multiform-categories
-                 `(jinx buffer ,(lambda (_) (text-scale-set -1)))))
+  ;; Fancy buffer view for jinx spelling corrections.
+  ;; Dropped 2026-10-16 (REVIEW.org F-A1/F-A5): the `jinx' category is already defined —
+  ;; with the right-hand buffer view folded in — in the vertico-multiform block near the
+  ;; top of this file.  This `add-to-list' ran *later*, so it landed in front of it and
+  ;; shadowed the very display action it was meant to give.  Kept in situ for reference.
+  ;; (after! vertico-multiform
+  ;;   (add-to-list 'vertico-multiform-categories
+  ;;                `(jinx buffer ,(lambda (_) (text-scale-set -1)))))
 
   ;; LaTeX: don't spell-check the keys and file names inside macro arguments.
   ;; AUCTeX fontifies \cite/\label/\ref keys as `font-lock-constant-face', but
@@ -5463,7 +5655,8 @@ Mainly from [[https://www.reddit.com/r/emacs/comments/8x4xtt/tip_how_i_use_ledge
 *** LSP config
 #+begin_src elisp
 ;; Prevent lsp-mode from launching semgrep-ls (not needed for Julia dev)
-(add-to-list 'lsp-disabled-clients 'semgrep-ls)
+(after! lsp-mode
+  (add-to-list 'lsp-disabled-clients 'semgrep-ls))
 (setq lsp-julia-command
       (expand-file-name "~/.julia/juliaup/julia-1.12.7+0.x64.linux.gnu/bin/julia"))
 
@@ -5475,7 +5668,10 @@ This package contains all the higher level UI modules of =lsp-mode=, like =flych
 
 #+begin_src elisp
 (use-package! lsp-ui
-  :after lsp
+  ;; `:after lsp' never fired: lsp-mode provides `lsp-mode', and nothing requires the old
+  ;; `lsp' shim — so use-package wrapped `:init' and `:hook' in a gate that never opened,
+  ;; and these settings were never applied.  (REVIEW.org F-E3.)
+  :after lsp-mode
   :hook (lsp-mode . lsp-ui-mode)
   :init
   (setq lsp-ui-sideline-enable t)
@@ -5489,7 +5685,7 @@ This package contains all the higher level UI modules of =lsp-mode=, like =flych
 
 #+begin_src elisp
 (use-package! lsp-treemacs
-  :after lsp
+  :after lsp-mode ; see F-E3 in REVIEW.org: `lsp' is not a feature anything provides
   :commands lsp-treemacs-errors-list)
 #+end_src
 *** Syntax checker (Flycheck)
@@ -5556,7 +5752,7 @@ Show the rainbow progres line.
   :config
   (setq nyan-minimum-window-width 90
         ;;nyan-cat-face-number 3
-        +nyan-outerspace-image+ "~/.config/doom/local/outerspace.xpm"
+        nyan-outerspace-image "~/.config/doom/local/outerspace.xpm"
         nyan-wavy-trail nil
         nyan-animate-nyancat nil
         ;; nyan-animation-frame-interval 0.2
@@ -5588,6 +5784,8 @@ Show the rainbow progres line.
     (total-line-number-mode -1)
     (pdf-isearch-batch-mode +1)
     (pdf-view-themed-minor-mode +1)
+    ;; After `themed': both set the render colours, and midnight must win.
+    (pdf-view-midnight-minor-mode +1)
     (pdf-view-roll-minor-mode +1)  ;; faster motion
     ;; PDF -> source: double-click or C-click jumps to the .tex position
     ;; (needs synctex data and TeX-source-correlate-mode on the source side).
@@ -5686,6 +5884,8 @@ Take fancy screenshots of my code [[https://github.com/tecosaur/screenshot][scre
 ;; ~/src/tidal-music, so ghci finds it through a package environment file
 ;; rather than the global package db. See CONFIG-NOTES.org.
  (use-package! tidal
+   ;; Deferred: `tidal-mode' is autoloaded from `auto-mode-alist'.
+   :defer t
    :config
    (setq tidal-boot-script-path "~/src/tidal-music/BootTidal.hs"))
 
@@ -5694,12 +5894,13 @@ Take fancy screenshots of my code [[https://github.com/tecosaur/screenshot][scre
 ;; whichever block was last sent.  Its own repo now, on load-path the way
 ;; julia-help.el is.  See CONFIG-NOTES.org.
 (add-to-list 'load-path (expand-file-name "~/src/lisp/tidal-viz.el/"))
-(require 'tidal-viz)
-
-;; Turn the inline visual on in any Tidal buffer.  The frame rides in an overlay,
-;; so the .tidal file itself is never modified.  Colours follow the theme.
-(add-hook 'tidal-mode-hook #'tidal-viz-inline-mode)
-(add-hook 'literate-tidal-mode-hook #'tidal-viz-inline-mode)
+;; Guarded (REVIEW.org F-F5): a moved checkout must not abort the rest of config.el, and
+;; the hooks below only make sense once the mode function exists.
+(when (require 'tidal-viz nil t)
+  ;; Turn the inline visual on in any Tidal buffer.  The frame rides in an overlay,
+  ;; so the .tidal file itself is never modified.  Colours follow the theme.
+  (add-hook 'tidal-mode-hook #'tidal-viz-inline-mode)
+  (add-hook 'literate-tidal-mode-hook #'tidal-viz-inline-mode))
 #+end_src
 
 ** Transpose frames
@@ -5712,8 +5913,9 @@ Take fancy screenshots of my code [[https://github.com/tecosaur/screenshot][scre
 (use-package! wgrep
   :defer t
   :config
-  (setq wgrep-auto-save-buffer t
-        wgrep-enable-key "r"))
+  ;; Doom's own `:config' already sets `wgrep-auto-save-buffer'; only the key is ours.
+  ;; (REVIEW.org F-E10.)
+  (setq wgrep-enable-key "r"))
 #+END_SRC
 
 ** Visual regexp
@@ -5735,6 +5937,15 @@ Take fancy screenshots of my code [[https://github.com/tecosaur/screenshot][scre
 ** Zoom
 #+begin_src elisp :tangle packages.el
 (package! zoom)
+#+end_src
+
+#+begin_src elisp :tangle packages.el
+;; Declared explicitly rather than inherited: `ace-window' backs =s-w= and =aw-keys= (its
+;; only Doom declaration sits under =:ui window-select=, which is off), and `hydra' backs
+;; the hydras in this file (present only transitively, through treemacs).
+;; (REVIEW.org F-B3/F-E5 and F-D11/F-C12.)
+(package! ace-window)
+(package! hydra)
 #+end_src
 
 #+begin_src elisp
