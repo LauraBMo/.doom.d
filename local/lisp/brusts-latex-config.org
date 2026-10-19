@@ -4,6 +4,9 @@
 #+TITLE=Specific LaTeX configures
 
 * Config
+:PROPERTIES:
+:header-args: :tangle brusts-latex-config.el
+:END:
 ** Hook for LaTeX mode
 #+begin_src elisp
 (defun brust-LaTeX--hook nil
@@ -428,6 +431,9 @@ The one-key front end of `brust-LaTeX-env'."
 #+END_SRC
 
 * TODO RefTeX
+:PROPERTIES:
+:header-args: :tangle brusts-latex-reftex.el
+:END:
 *** Settings
 #+BEGIN_SRC elisp
   (setq ;; reftex-allow-automatic-rescan t
@@ -598,6 +604,9 @@ See Org-ref in init.el :)
 #+END_SRC
 
 * cdLaTeX
+:PROPERTIES:
+:header-args: :tangle brusts-latex-cdlatex.el
+:END:
 ** Initial config
 #+BEGIN_SRC elisp
   (setq-default cdlatex-paired-parens "") ;; with C-9 and C-) I have all I need.
@@ -1064,13 +1073,13 @@ There are many defaults that I do not use, this is to clean a bit.
           ( ?\) ("\\rangle"         ))
           ( ?\[ ("\\subseteq"     ""))
           ( ?\] ("\\supseteq"    ""))
-          ( ?;  (";"      ""))
+          ( ?\;  (";"      ""))
           ( ?ç  ("\\subseteq"      "\\subset"))
           ( ?´  ("\\supseteq"      "\\supset"))
           ( ?{  ("\\{?\\}"))
           ( ?}  (""))
           ( ?<  ("\\le"            "\\min"))
           ( ?>  ("\\ge"            "\\max"))
-          ( ?`  (""                 ))
+          ( ?`  ("`"                ))
           ( ?'  ("\\prime"          ))))
 #+END_SRC

@@ -5,6 +5,7 @@
 /local/lisp/brusts-mu4e-tags-list.txt
 /local/session.*
 /local/tramp
+/AGENTS.md
 /CLAUDE.md
 /.claude/
 /CONFIG-NOTES.org
@@ -14,3 +15,6 @@
 /custom.el
 /config.el
 /packages.el
+/local/lisp/brusts-latex-config.el
+/local/lisp/brusts-latex-reftex.el
+/local/lisp/brusts-latex-cdlatex.el
