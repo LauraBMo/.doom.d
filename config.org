@@ -3053,12 +3053,39 @@ Add interactive TOC and references manager at .tex files.
         "E" #'brust-LaTeX-env-change
         )))
 
+;; `cdlatex-tab' expands, simplifies sub/superscripts and then moves point; it reports
+;; nothing it did, so it cannot be tested after the fact.  Ask cdlatex's own question first
+;; -- is the word before point one of its keywords, in a context that keyword allows --
+;; and only then hand the key over.  Otherwise TAB walks down the chain: snippet, abbrev,
+;; plain indentation.  When the corfu popup is open its own map owns TAB, so this never runs
+;; against a completion candidate.  (REVIEW.org, pass 5.)
+(defun brust--cdlatex-expandable-p ()
+  "Non-nil when `cdlatex-tab' would expand the word before point."
+  (and (boundp 'cdlatex-command-alist-comb)
+       (fboundp 'cdlatex--texmathp)
+       (let ((end (point)))
+         (save-excursion
+           (backward-word 1)
+           (while (eq (following-char) ?$) (forward-char 1))
+           (let ((entry (assoc (buffer-substring-no-properties (point) end)
+                               cdlatex-command-alist-comb)))
+             (when entry
+               (if (cdlatex--texmathp) (nth 6 entry) (nth 5 entry))))))))
+
+(defun brust-latex-tab ()
+  "TAB in a .tex buffer: cdlatex, then snippet, then abbrev, then indent."
+  (interactive)
+  (cond ((brust--cdlatex-expandable-p) (cdlatex-tab))
+        ((and (bound-and-true-p yas-minor-mode) (yas-expand)))
+        ((expand-abbrev))
+        (t (indent-for-tab-command))))
+
 (map! :after (latex cdlatex)
       :map cdlatex-mode-map
       "`" nil
       :i ";"   #'cdlatex-math-symbol
       ;; :i "M-;" (lambda nil (insert ";"))
-      :i "TAB" #'cdlatex-tab
+      :i "TAB" #'brust-latex-tab
       :localleader
       ;; cdlatex-mode-map is a minor-mode map, so it outranks LaTeX-mode-map and
       ;; this SPC SPC e would shadow the insert binding above. cdlatex's own
