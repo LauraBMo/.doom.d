@@ -2437,6 +2437,208 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
                    (todo)))))
   )
 #+end_src
+** TODO Roam Research
+#+begin_src elisp
+(setq
+ ;; org-roam ("second brain").  Notes live in their own subtree so the agenda
+ ;; files, capture templates and ledger in ~/Dropbox/Org stay out of the graph.
+ ;; `+roam2' is a deprecated alias in this Doom build; the module flag is `+roam'.
+ org-roam-directory "~/Dropbox/Org/RoamResearch/"
+ org-roam-dailies-directory "daily/"
+
+ ;; Capture targets as absolute paths: Doom's defaults ("todo.org",
+ ;; "notes.org") are relative, so a capture started from an arbitrary
+ ;; `default-directory' writes there instead of into org-directory.
+ +org-capture-todo-file (expand-file-name "todo.org" org-directory)
+ +org-capture-notes-file (expand-file-name "notes.org" org-directory)
+ )
+#+end_src
+
+*** Inbox triage
+One command, three outcomes: refile into an existing roam node, create a new
+node (the entry is replaced by a link that keeps its wording), or demote to a
+plain TODO under =* ToDo Miscellaneous= in =my.org= — the same target the "e"
+capture template uses.
+
+It is safe to run twice because every outcome *moves* the entry out of
+=inbox.org=: a second run finds no entry at point and refuses before touching
+anything.  The one partial-failure case — node file written, inbox not yet
+rewritten — is closed by the same-title check in =my/inbox--create=, which
+refiles into the node it already made instead of creating a second one.
+
+Any heading counts as an entry except the =* Inbox= container: Orgzly appends
+level-1 headings after that container as readily as it nests them under it, so
+a scope that demanded nesting would silently hide real phone captures.
+
+#+begin_src elisp
+(require 'subr-x)
+
+(defvar my/inbox-file "~/Dropbox/Org/inbox.org"
+  "The single capture inbox.")
+
+(defvar my/inbox-container-heading "Inbox"
+  "Heading in `my/inbox-file' that groups entries rather than being one.")
+
+(defvar my/inbox-demote-file "~/Dropbox/Org/my.org"
+  "Where demoted TODOs go.")
+
+(defvar my/inbox-demote-heading "ToDo Miscellaneous"
+  "Heading in `my/inbox-demote-file' that receives demoted TODOs.")
+
+(defun my/inbox--file ()
+  (expand-file-name my/inbox-file))
+
+(defun my/inbox--entry-p ()
+  "Non-nil when point is on a triageable entry in `my/inbox-file'."
+  (and (derived-mode-p 'org-mode)
+       (org-at-heading-p)
+       (buffer-file-name)
+       (equal (file-truename (buffer-file-name))
+              (file-truename (my/inbox--file)))
+       (not (string= (org-get-heading t t t t) my/inbox-container-heading))))
+
+(defun my/inbox--assert-entry ()
+  (unless (my/inbox--entry-p)
+    (user-error "Not on an inbox entry: expected a heading in %s other than %S"
+                my/inbox-file my/inbox-container-heading)))
+
+(defun my/inbox--refile-to (node)
+  "Refile the entry at point to roam NODE and persist both files."
+  (let ((file (org-roam-node-file node)))
+    (org-roam-refile node)
+    (when-let ((buf (find-buffer-visiting file)))
+      (with-current-buffer buf (save-buffer))))
+  (save-buffer))
+
+(defun my/inbox--refile ()
+  (require 'org-roam)
+  (unless (org-roam-node-list)
+    (user-error "No roam nodes exist yet; choose \"Create new roam node\" first"))
+  (my/inbox--refile-to (org-roam-node-read nil nil nil 'require-match)))
+
+(defun my/inbox--entry-content ()
+  "Return the entry's content for a new node, children preserved.
+A leafless entry contributes its body alone; one with children contributes
+its whole subtree, so the children keep their nesting."
+  (org-with-wide-buffer
+   (let* ((beg (progn (org-back-to-heading t) (point)))
+          (end (org-end-of-subtree t t))
+          (body-beg (progn (goto-char beg) (forward-line 1) (point)))
+          (has-children (and (< body-beg end)
+                             (save-excursion
+                               (goto-char body-beg)
+                               (re-search-forward "^\\*+ " (1- end) t)))))
+     (string-trim
+      (if has-children
+          (buffer-substring-no-properties beg end)
+        (buffer-substring-no-properties body-beg end))))))
+
+(defun my/inbox--new-node-file (title)
+  "Return an unused timestamped file name for a node titled TITLE."
+  (let* ((slug (if (fboundp 'org-roam-node-slugify)
+                   (org-roam-node-slugify title)
+                 (downcase (replace-regexp-in-string "[^[:alnum:]]+" "_" title))))
+         (stem (format-time-string "%Y%m%d%H%M%S"))
+         (file (expand-file-name (format "%s-%s.org" stem slug) org-roam-directory))
+         (n 1))
+    (while (file-exists-p file)
+      (setq file (expand-file-name (format "%s-%s-%d.org" stem slug n)
+                                   org-roam-directory)
+            n (1+ n)))
+    file))
+
+(defun my/inbox--replace-entry-with-link (id title)
+  "Delete the entry at point and leave a single link to ID as its pointer."
+  (save-excursion
+    (org-back-to-heading t)
+    (org-cut-subtree)
+    (insert (format "[[id:%s][%s]]\n" id title)))
+  (save-buffer))
+
+(defun my/inbox--create (entry-title)
+  "Create a new roam node from the entry titled ENTRY-TITLE."
+  (require 'org-roam)
+  (require 'org-id)
+  (let* ((title (string-trim (read-string "New roam node title: " entry-title)))
+         (existing (and (not (string-empty-p title))
+                        (seq-find (lambda (node)
+                                    (string= (org-roam-node-title node) title))
+                                  (org-roam-node-list)))))
+    (cond
+     ((string-empty-p title)
+      (user-error "A node needs a title"))
+     (existing
+      (message "Node %S already exists; refiling into it instead of duplicating." title)
+      (my/inbox--refile-to existing))
+     (t
+      (let ((content (my/inbox--entry-content))
+            (id (org-id-new))
+            (file (my/inbox--new-node-file title)))
+        (with-current-buffer (find-file-noselect file)
+          (erase-buffer)
+          (insert "#+title: " title "\n\n"
+                  ":PROPERTIES:\n:ID:       " id "\n:END:\n\n"
+                  content)
+          (unless (bolp) (newline))
+          (org-mode)
+          (save-buffer))
+        (org-id-add-location id file)
+        (my/inbox--replace-entry-with-link id entry-title)
+        (message "Created %s" file))))))
+
+(defun my/inbox--demote ()
+  "Move the entry at point to my.org as a plain TODO."
+  (let* ((file (expand-file-name my/inbox-demote-file))
+         (target (with-current-buffer (find-file-noselect file)
+                   (org-with-wide-buffer
+                    (goto-char (point-min))
+                    (unless (re-search-forward
+                             (format "^\\*+[ \t]+%s[ \t]*$"
+                                     (regexp-quote my/inbox-demote-heading))
+                             nil t)
+                      (user-error "No %S heading in %s"
+                                  my/inbox-demote-heading file))
+                    (copy-marker (match-beginning 0))))))
+    (org-cut-subtree)
+    (save-buffer)
+    (with-current-buffer (marker-buffer target)
+      (org-with-wide-buffer
+       (goto-char target)
+       (let ((level (org-get-valid-level (org-current-level) 1)))
+         (goto-char (org-end-of-subtree t t))
+         (unless (bolp) (newline))
+         (newline)
+         (org-paste-subtree level))
+       (org-back-to-heading t)
+       (unless (equal (org-get-todo-state) "TODO")
+         (org-todo "TODO"))
+       (save-buffer))
+      (message "Demoted to TODO under %S in %s"
+               my/inbox-demote-heading my/inbox-demote-file))))
+
+(defun my/inbox-triage ()
+  "Triage the inbox entry at point into one of exactly three destinations.
+Refile into an existing org-roam node, create a new roam node (the entry
+becomes a link to it), or demote to a plain TODO in my.org.  Every outcome
+moves the entry out of the inbox, so a second run is a no-op."
+  (interactive)
+  (my/inbox--assert-entry)
+  (let* ((entry-title (org-get-heading t t t t))
+         (choice (completing-read
+                  (format "Triage %S: " entry-title)
+                  '("Refile into an existing roam node"
+                    "Create a new roam node"
+                    "Demote to a plain TODO in my.org")
+                  nil t)))
+    (cond ((string-prefix-p "Refile" choice) (my/inbox--refile))
+          ((string-prefix-p "Create" choice) (my/inbox--create entry-title))
+          ((string-prefix-p "Demote" choice) (my/inbox--demote))
+          (t (user-error "No outcome selected")))))
+
+(map! :leader
+      :desc "Triage inbox entry" "n r t" #'my/inbox-triage)
+#+end_src
+
 ** Exports
 *** LaTeX
 
