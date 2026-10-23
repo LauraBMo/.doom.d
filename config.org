@@ -2639,6 +2639,56 @@ moves the entry out of the inbox, so a second run is a no-op."
       :desc "Triage inbox entry" "n r t" #'my/inbox-triage)
 #+end_src
 
+*** Web graph (org-roam-ui, our fork)
+The mature graph UI, built from our fork [[https://github.com/LauraBMo/org-roam-ui][LauraBMo/org-roam-ui]]:
+upstream =main= at =2894dcb= plus the upstream PRs that nobody merged -- node
+hit-testing (#341), repeated mode enable (#345), search over titles/headings/tags/body
+(#344), sidebar preview from the top (#346), deduplicated backlinks (#347), the
+settings file (#336), tag counters (#94), =http(s)= refs (#327) and the compile guard
+for a missing =org-roam-dailies= (#303).  =SPC n r u= toggles =org-roam-ui-mode=,
+which serves =http://localhost:35901= through =simple-httpd= and pushes the graph to
+the page over a websocket on 35903.  Doom installs the *local* checkout rather than
+GitHub, so a rebuild there is live without reinstalling.
+
+The checkout carries its own prebuilt =out/=, because straight installs the repo as
+is and nothing builds at install time.  After changing its frontend, rebuild with
+=npm install --legacy-peer-deps= then =next build= and =next export= under node 16;
+=CONFIG-NOTES.org= has the exact incantation and how to verify the output.
+
+TODO: merge upstream #276 (=org-roam-ui-readonly-mode=) and expose it as a *save
+mode* checkbox in Tweaks, so that creating and deleting notes can be switched off
+from the browser instead of from Emacs.
+
+#+begin_src elisp :tangle packages.el
+;; A local checkout rather than MELPA: the fork is the whole point.  `:files' must
+;; include "out", or straight links only the sources and the web UI 404s.
+(package! websocket)
+(package! org-roam-ui
+  :recipe (:local-repo "/home/laury/src/org-roam-ui"
+           :files (:defaults "out")))
+
+;; `simple-httpd' is org-roam-ui's transport.  MELPA's `simple-httpd' is
+;; skeeto/emacs-web-server, while MELPA's `web-server' (eschulte/emacs-web-server,
+;; pulled in by claude-code-ide) has the *same repo name*; straight keys checkouts
+;; by repo name, so a plain declaration silently reused the eschulte clone -- which
+;; renamed the API to `ws-*' and does not provide `simple-httpd' at all.
+(package! simple-httpd
+  :recipe (:host github :repo "skeeto/emacs-web-server"
+           :local-repo "simple-httpd"))
+#+end_src
+
+#+begin_src elisp
+(use-package! org-roam-ui
+  :after org-roam
+  :config
+  (setq org-roam-ui-sync-theme t       ; page colours follow the Emacs theme
+        org-roam-ui-follow t           ; follow the node at point
+        org-roam-ui-update-on-save t   ; re-push the graph on save
+        org-roam-ui-open-on-start nil) ; open the browser yourself
+  (map! :leader
+        :desc "Roam UI: web graph" "n r u" #'org-roam-ui-mode))
+#+end_src
+
 ** Exports
 *** LaTeX
 
