@@ -4490,6 +4490,74 @@ the extra bindings are conveniences. Uses =ghostel= as the terminal backend.
   )
 #+end_src
 
+*** Provider selection: DeepSeek or the Claude subscription
+The CLI reads its provider from =ANTHROPIC_*= environment variables, fixed for
+the life of the process — there is no in-session switch. Two shell wrappers set
+them per launch instead: =claude-ds= points at DeepSeek's Anthropic-compatible
+endpoint, =claude-cl= unsets them all so the CLI falls back to the subscription
+login. =SPC d n= and =SPC d r= ask which one; =SPC d c= attaches to the newest
+conversation in the directory and silently keeps that conversation's provider.
+The default offered is read from the newest transcript in the project, so it
+follows what the directory actually used, including sessions started outside
+Emacs.
+
+Caveat: =SPC d r= opens Claude Code's own resume picker, so its default is only
+the newest provider for the directory, not the one belonging to the session
+that ends up being picked.
+
+#+begin_src elisp
+(defvar my/claude-last-provider nil
+  "Provider chosen for the most recent `claude-code-ide' launch.")
+
+(defun my/claude--newest-transcript (dir)
+  "Return the newest Claude Code transcript for DIR, or nil.
+Claude Code names project directories by replacing every non-alphanumeric
+character in the project path with a dash."
+  (let* ((slug (replace-regexp-in-string
+                "[^[:alnum:]]" "-" (directory-file-name (expand-file-name dir))))
+         (project-dir (expand-file-name slug "~/.claude/projects/")))
+    (when (file-directory-p project-dir)
+      (car (sort (directory-files project-dir t "\\.jsonl\\'")
+                 (lambda (a b)
+                   (time-less-p
+                    (file-attribute-modification-time (file-attributes b))
+                    (file-attribute-modification-time (file-attributes a)))))))))
+
+(defun my/claude--last-provider (dir)
+  "Return \"claude\" or \"deepseek\": the provider behind DIR's newest transcript."
+  (when-let* ((file (my/claude--newest-transcript dir)))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-max))
+      (when (re-search-backward "\"model\":\"\\([^\"]+\\)\"" nil t)
+        (let ((model (match-string 1)))
+          (cond ((string-prefix-p "deepseek" model) "deepseek")
+                ((string-prefix-p "claude" model)   "claude")))))))
+
+(defun my/claude--choose-provider (orig &rest args)
+  "Pick a provider, then call ORIG with that wrapper in `claude-code-ide-cli-path'.
+ARGS is (CONTINUE RESUME).  Continuing attaches to the newest conversation in
+the directory, so it keeps that conversation's provider without asking."
+  (let* ((continue (nth 0 args))
+         (detected (or (my/claude--last-provider
+                        (claude-code-ide--get-working-directory))
+                       my/claude-last-provider
+                       "deepseek"))
+         (choice (if continue
+                     detected
+                   (completing-read "Claude Code provider: "
+                                    '("claude" "deepseek") nil t nil nil detected)))
+         (cli (if (equal choice "claude") "claude-cl" "claude-ds"))
+         (claude-code-ide-cli-path
+          (or (executable-find cli)
+              (user-error "%s not found in exec-path; is ~/.local/bin on PATH?" cli))))
+    (setq my/claude-last-provider choice)
+    (apply orig args)))
+
+(with-eval-after-load 'claude-code-ide
+  (advice-add 'claude-code-ide--start-session :around #'my/claude--choose-provider))
+#+end_src
+
 *** Ghostel
 Ghostel is the terminal backend (selected via =claude-code-ide-terminal-backend=
 in the block above). It embeds Ghostty's VT engine as a native module; the
