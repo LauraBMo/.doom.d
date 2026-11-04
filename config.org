@@ -5549,16 +5549,47 @@ FACE defaults to inheriting from default and highlight."
 
 #+begin_src elisp
 (after! ibuffer
-  ;; Redefine size Ibuffer's column to display the total number of lines,
-  ;; a humanly understandable measure of size.
+  ;; Redefine size Ibuffer's column to display the total number of lines, a humanly
+  ;; understandable measure of size, instead of Emacs's byte count.
+  ;;
+  ;; It used to call
+  ;;   (save-window-excursion (switch-to-buffer buffer) (total-line-number-count))
+  ;; per row per redisplay.  That switched the selected window's buffer just to make
+  ;; `total-line-number-count' read "%l" from it (it reads the window, not
+  ;; `current-buffer'), which runs window and buffer hooks on every redisplay.  Counted
+  ;; directly instead, and cached per buffer until its text changes, so a redisplay now
+  ;; costs one hash lookup per row.  (REVIEW: 2026-10-21.)
+  (defvar brust--ibuffer-line-count-cache
+    (make-hash-table :test #'eq :weakness 'key)
+    "Per-buffer cache of (TICK . COUNT-STRING), so redisplay does not recount.")
+
+  (defun brust--ibuffer-format-line-count (n)
+    "Format N lines as `total-line-number-count' does: \"42\", \"1.2k\", \"3.4M\"."
+    (cond ((< n 1000) (number-to-string n))
+          ((< n 1000000) (format "%.1fk" (/ n 1000.0)))
+          (t (format "%.1fM" (/ n 1000000.0)))))
+
+  (defun brust--ibuffer-line-count (buffer)
+    "Line count of BUFFER, cached until BUFFER's text changes."
+    (let ((tick (with-current-buffer buffer (buffer-chars-modified-tick))))
+      (if-let* ((cached (gethash buffer brust--ibuffer-line-count-cache))
+                ((eq tick (car cached))))
+          (cdr cached)
+        (let ((str (with-current-buffer buffer
+                     (save-restriction
+                       (widen)
+                       (save-excursion
+                         (goto-char (point-max))
+                         (brust--ibuffer-format-line-count (line-number-at-pos)))))))
+          (puthash buffer (cons tick str) brust--ibuffer-line-count-cache)
+          str))))
+
   (define-ibuffer-column size
     (:name "nºLines"
      :inline t
      :header-mouse-map ibuffer-size-header-map
      :summarizer brust--number-of-lines-summarize)
-    (save-window-excursion
-      (switch-to-buffer buffer)
-      (total-line-number-count)))
+    (brust--ibuffer-line-count buffer))
 
   (defun brust--number-of-lines-string-to-number (str)
     (let ((factor
