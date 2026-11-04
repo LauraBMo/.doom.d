@@ -33,6 +33,7 @@ good ten seconds to do by hand.
 - [[#files-header][Files' header]]
   - [[#lexical-binding][Lexical binding]]
   - [[#packagesel][Packages.el]]
+- [[#local-machine][Local machine]]
 - [[#change-a-few-defaults][Change a few defaults]]
   - [[#set-some-vars][Set some vars]]
   - [[#lookup-online][Lookup online]]
@@ -195,6 +196,69 @@ binding from the whole generated file, with no error anywhere.
 (disable-packages! preview)
 #+end_src
 
+* Local machine
+What this config assumes about /this/ computer: where the synced data and the source
+checkouts live.  Every later block builds its paths from these roots, so moving a
+directory means changing one line here.  The chapter must tangle before anything that
+uses it, which is why it sits right after the files' header.
+
+| Variable                    | Value                     | Used by                                         |
+|-----------------------------+---------------------------+-------------------------------------------------|
+| =brust-local-dropbox-dir=   | =~/Dropbox/=              | =org-directory=, voice notes, abbrevs           |
+| =brust-local-bib-dir=       | =~/Dropbox/bibliography/= | citar, scihub, agenda                           |
+| =brust-local-src-dir=       | =~/src/=                  | the career agenda view, Tidal's boot script     |
+| =brust-local-src-lisp-dir=  | =~/src/lisp/=             | onlytwo, total-line-number, julia-help, tidal-viz |
+| =brust-local-julia-lsp-bin= | juliaup's 1.12.7 binary   | LanguageServer.jl (=lsp-julia-command=)         |
+
+Paths under Org are built from =org-directory= (=~/Dropbox/Org=), and roam's from
+=org-roam-directory=.  Three machine-specific paths are deliberately not here:
+- =packages.el= is read before =config.el=, so =org-roam-ui='s recipe keeps its literal
+  =/home/laury/src/org-roam-ui=.
+- =~/.local/bin/note-drafter= (voice notes) and =~/.claude/projects/= (Claude Code) are
+  where those tools install themselves, not choices of this config.
+
+=brust-local-julia-lsp-bin= is pinned to one julia version on purpose; when juliaup
+removes that version, the language server stops starting until this line is updated.
+
+They are user options of the =brust= group, which sits under Emacs's own =local= group
+("Code local to your site"), so =M-x customize-group brust= lists them.  Change them
+here rather than through Customize: anything Customize saves lands in =custom.el=, which
+this config folds back into =config.org=.  A derived default (=-bib-dir=, =-src-lisp-dir=)
+is computed once, when its root is defined; it does not follow a later change of the root.
+
+#+begin_src elisp
+(defgroup brust nil
+  "Settings of this Doom config that describe the local machine."
+  :group 'local
+  :prefix "brust-")
+
+(defcustom brust-local-dropbox-dir "~/Dropbox/"
+  "Root of the synced data: Org, bibliography, voice notes, abbrevs."
+  :type 'directory
+  :group 'brust)
+
+(defcustom brust-local-bib-dir (file-name-concat brust-local-dropbox-dir "bibliography/")
+  "The bibliography: my.bib, notes.org and the pdf library."
+  :type 'directory
+  :group 'brust)
+
+(defcustom brust-local-src-dir "~/src/"
+  "Root of the source checkouts."
+  :type 'directory
+  :group 'brust)
+
+(defcustom brust-local-src-lisp-dir (file-name-concat brust-local-src-dir "lisp/")
+  "Checkouts of the Emacs packages extracted from this config, put on `load-path'."
+  :type 'directory
+  :group 'brust)
+
+(defcustom brust-local-julia-lsp-bin
+  (expand-file-name "~/.julia/juliaup/julia-1.12.7+0.x64.linux.gnu/bin/julia")
+  "The julia binary that runs LanguageServer.jl, pinned to one version."
+  :type 'file
+  :group 'brust)
+#+end_src
+
 * Change a few defaults
 ** Set some vars
 
@@ -265,7 +329,7 @@ binding from the whole generated file, with no error anywhere.
 
  ;; If you use `org' and don't want your org files in the default location below,
  ;; change `org-directory'. It must be set before org loads!
- org-directory "~/Dropbox/Org"
+ org-directory (file-name-concat brust-local-dropbox-dir "Org")
 
  ;; Visual fill mode
  ;; It is like visual line mode but breaks the lines at =fill-column=.
@@ -301,7 +365,7 @@ binding from the whole generated file, with no error anywhere.
         ("Open my org"
          :icon (nerd-icons-faicon "nf-fa-file_text" :face '+dashboard-menu-title)
          ;; :icon (all-the-icons-fileicon "org" :face '+dashboard-menu-title)
-         :when (file-exists-p (expand-file-name "~/Dropbox/Org/my.org"))
+         :when (file-exists-p (expand-file-name "my.org" org-directory))
          :action brust-open-my-org)
         ;; :action (lambda nil (open-file (expand-file-name "~/Dropbox/Org/my.org"))))
         ;; ("Email"
@@ -402,7 +466,7 @@ stays here is which buffers are which, and turning it on.  (The 2026-09-27 spec,
 rule by rule, is in CONFIG-NOTES.org.)
 
 #+begin_src elisp
-(add-to-list 'load-path (expand-file-name "~/src/lisp/onlytwo.el/"))
+(add-to-list 'load-path (expand-file-name "onlytwo.el/" brust-local-src-lisp-dir))
 ;; Guarded: a moved checkout must not abort the rest of config.el.
 (when (require 'onlytwo nil t)
   (setq onlytwo-in-place-modes '(helpful-mode julia-help-mode +dashboard-mode)
@@ -541,7 +605,7 @@ Define my own mode [[file:~/src/lisp/total-line-number.el/][total-line-number.el
 
 #+begin_src elisp
 (defun brust-mode-line-set-number-modes nil
-  (add-to-list 'load-path (expand-file-name "~/src/lisp/total-line-number.el/"))
+  (add-to-list 'load-path (expand-file-name "total-line-number.el/" brust-local-src-lisp-dir))
   (require 'total-line-number)
   ;; `(doom-modeline +1)' was here, and did nothing: `doom-modeline' is not a toggle, it
   ;; looks up a *named* modeline.
@@ -585,10 +649,10 @@ Search, insert, call... =.bib= keys, entries, pdfs...
    ;;   (link ,(all-the-icons-octicon "link" :face 'all-the-icons-orange :v-adjust 0.01) . " "))
    citar-symbol-separator "  "
    ;; My biblio files
-   citar-bibliography '("~/Dropbox/bibliography/my.bib")
-   citar-library-paths '("~/Dropbox/bibliography/pdf/"
-                         "~/Dropbox/bibliography/")
-   citar-notes-paths '("~/Dropbox/bibliography/notes.org"))
+   citar-bibliography (list (file-name-concat brust-local-bib-dir "my.bib"))
+   citar-library-paths (list (file-name-concat brust-local-bib-dir "pdf/")
+                             brust-local-bib-dir)
+   citar-notes-paths (list (file-name-concat brust-local-bib-dir "notes.org")))
 
   (defun brust-citar-title-to-fname (title ext)
     ;; expand-file-name ;; Relative paths work, so why?
@@ -764,7 +828,7 @@ METADATA is a alist of metadata for the paper."
 (use-package! scihub
   :commands scihub
   :config
-  (setq scihub-download-directory "~/Dropbox/bibliography/pdf/"
+  (setq scihub-download-directory (file-name-concat brust-local-bib-dir "pdf/")
         scihub-open-after-download t
         scihub-fetch-domain 'scihub-fetch-domains-lovescihub
         scihub-homepage "https://sci-hub.se"))
@@ -2482,7 +2546,8 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
 
 ** TODO Agenda
 #+begin_src elisp
-(setq org-agenda-files (quote ("~/Dropbox/Org/" "~/Dropbox/bibliography/notes.org"))
+(setq org-agenda-files (list (file-name-as-directory org-directory)
+                             (file-name-concat brust-local-bib-dir "notes.org"))
       org-agenda-todo-list-sublevels nil
       org-deadline-warning-days 3
       org-agenda-skip-scheduled-if-done 1
@@ -2494,9 +2559,10 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
                '("c" "Career transition"
                  ((agenda "")
                   (alltodo ""))
+                 ;; Settings values are evaluated when the command runs.
                  ((org-agenda-files
-                   '("~/src/TwoTracksPlan/career-transition/track-1-pharmacometrics/"
-                     "~/src/TwoTracksPlan/career-transition/shared/")))))
+                   (list (file-name-concat brust-local-src-dir "TwoTracksPlan/career-transition/track-1-pharmacometrics/")
+                         (file-name-concat brust-local-src-dir "TwoTracksPlan/career-transition/shared/"))))))
   (add-to-list 'org-agenda-custom-commands
                '(("h" "My agenda view"
                   ((agenda "")
@@ -2509,7 +2575,7 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
  ;; org-roam ("second brain").  Notes live in their own subtree so the agenda
  ;; files, capture templates and ledger in ~/Dropbox/Org stay out of the graph.
  ;; `+roam2' is a deprecated alias in this Doom build; the module flag is `+roam'.
- org-roam-directory "~/Dropbox/Org/RoamResearch/"
+ org-roam-directory (file-name-concat org-directory "RoamResearch/")
  org-roam-dailies-directory "daily/"
 
  ;; Capture targets as absolute paths: Doom's defaults ("todo.org",
@@ -2560,13 +2626,13 @@ An unknown tag warns and is kept — only the key is fatal, never the word.
 #+begin_src elisp
 (require 'subr-x)
 
-(defvar my/inbox-file "~/Dropbox/Org/inbox.org"
+(defvar my/inbox-file (file-name-concat org-directory "inbox.org")
   "The single capture inbox.")
 
 (defvar my/inbox-container-heading "Inbox"
   "Heading in `my/inbox-file' that groups entries rather than being one.")
 
-(defvar my/inbox-demote-file "~/Dropbox/Org/my.org"
+(defvar my/inbox-demote-file (file-name-concat org-directory "my.org")
   "Where demoted TODOs go.")
 
 (defvar my/inbox-demote-heading "ToDo Miscellaneous"
@@ -2630,7 +2696,7 @@ children, so the nesting survives."
                     (buffer-substring-no-properties body-beg end))
           (buffer-substring-no-properties body-beg end)))))))
 
-(defvar my/roam-tag-vocabulary-file "~/Dropbox/Org/RoamResearch/tags.org"
+(defvar my/roam-tag-vocabulary-file (file-name-concat org-roam-directory "tags.org")
   "Org file holding the closed tag vocabulary triage and the drafter share.")
 
 (defun my/roam-tag-vocabulary ()
@@ -2916,10 +2982,10 @@ the graph."
               ((string-prefix-p "Demote" choice) (my/inbox--demote))
               (t (user-error "No outcome selected")))))))
 
-(defvar my/notes-book-directory (expand-file-name "~/Dropbox/LaLaura/data/voice-notes")
+(defvar my/notes-book-directory (expand-file-name "LaLaura/data/voice-notes" brust-local-dropbox-dir)
   "One directory per transcript; the drafter writes proposal.org beside it.")
 
-(defvar my/notes-manuscript-file (expand-file-name "~/Dropbox/LaLaura/Laura.org")
+(defvar my/notes-manuscript-file (expand-file-name "LaLaura/Laura.org" brust-local-dropbox-dir)
   "The book.  Promotion only ever appends a section to it.")
 
 (defun my/notes--property (name)
@@ -3280,19 +3346,21 @@ from the browser instead of from Emacs.
            ;; New Email
            ("e" "TODO respond to email"
             entry
-            (file+headline "~/Dropbox/Org/my.org" "ToDo Miscellaneous")
+            (file+headline ,(file-name-concat org-directory "my.org") "ToDo Miscellaneous")
             "* TODO %^{Description}\n%A\n%?\n")
            ;; Ledger
            ("l" "Ledger")
            ("lb" "Bank"
             plain
-            (file ,(format "~/Dropbox/Org/ledger-%s.dat" (format-time-string "%Y")))
+            (file ,(file-name-concat org-directory
+                                     (format "ledger-%s.dat" (format-time-string "%Y"))))
             ,my/org-ledger-card-template
             :empty-lines 1
             :immediate-finish t)
            ("lc" "Cash"
             plain
-            (file ,(format "~/Dropbox/Org/ledger-%s.dat" (format-time-string "%Y")))
+            (file ,(file-name-concat org-directory
+                                     (format "ledger-%s.dat" (format-time-string "%Y"))))
             ,my/org-ledger-cash-template
             :empty-lines 1
             :immediate-finish t)
@@ -4944,7 +5012,7 @@ is: the checkout under =~/src= is the copy being edited, and straight's
 clone a second one.
 
 #+begin_src elisp
-(add-to-list 'load-path (expand-file-name "~/src/lisp/julia-help.el/"))
+(add-to-list 'load-path (expand-file-name "julia-help.el/" brust-local-src-lisp-dir))
 ;; Guarded: the mode map is checked where it is used, below, so a
 ;; missing checkout costs the doc renderer only, not the rest of config.el.
 (require 'julia-help nil t)
@@ -5667,8 +5735,9 @@ No need since loading python with +conda in init.el.
 ;; name is absent from abbrev.el.  The modern knob is `abbrev-expand-function', which is a
 ;; *function* rather than a hook.
 (setq save-abbrevs 'silently)
-(when (file-exists-p "~/Dropbox/config/abbrev-def.el")
-  (setq abbrev-file-name "~/Dropbox/config/abbrev-def.el"))
+(let ((abbrevs (file-name-concat brust-local-dropbox-dir "config/abbrev-def.el")))
+  (when (file-exists-p abbrevs)
+    (setq abbrev-file-name abbrevs)))
 
 (setq-default abbrev-mode t)
 (add-hook 'emacs-startup-hook #'quietly-read-abbrev-file)
@@ -6559,8 +6628,7 @@ Mainly from [[https://www.reddit.com/r/emacs/comments/8x4xtt/tip_how_i_use_ledge
 ;; Prevent lsp-mode from launching semgrep-ls (not needed for Julia dev)
 (after! lsp-mode
   (add-to-list 'lsp-disabled-clients 'semgrep-ls))
-(setq lsp-julia-command
-      (expand-file-name "~/.julia/juliaup/julia-1.12.7+0.x64.linux.gnu/bin/julia"))
+(setq lsp-julia-command brust-local-julia-lsp-bin) ; pinned, see "Local machine"
 
 #+end_src
 
@@ -6789,13 +6857,14 @@ Take fancy screenshots of my code [[https://github.com/tecosaur/screenshot][scre
    ;; Deferred: `tidal-mode' is autoloaded from `auto-mode-alist'.
    :defer t
    :config
-   (setq tidal-boot-script-path "~/src/tidal-music/BootTidal.hs"))
+   (setq tidal-boot-script-path
+         (file-name-concat brust-local-src-dir "tidal-music/BootTidal.hs")))
 
 ;; Live visuals for Tidal: the daemon turns the OSC Tidal already sends on its
 ;; second target into PNG frames, and tidal-viz.el shows them inline, under
 ;; whichever block was last sent.  Its own repo now, on load-path the way
 ;; julia-help.el is.  See CONFIG-NOTES.org.
-(add-to-list 'load-path (expand-file-name "~/src/lisp/tidal-viz.el/"))
+(add-to-list 'load-path (expand-file-name "tidal-viz.el/" brust-local-src-lisp-dir))
 ;; Guarded: a moved checkout must not abort the rest of config.el, and
 ;; the hooks below only make sense once the mode function exists.
 (when (require 'tidal-viz nil t)
