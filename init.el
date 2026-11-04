@@ -173,6 +173,7 @@
         +noter            ; Enables org-noter integration. Keeps notes in sync with a document.
         ;; +jupyter          ; ipython/jupyter support for babel
         +pandoc           ; export-with-pandoc support
+        +roam             ; org-roam: linked notes ("second brain"), RoamResearch/
         +present) ;; +pretty ; +roam ; using org-mode for presentations
        ;;WARNING (:lang perl) module was moved to (:lang raku)
        ;; perl              ; write code no one else can comprehend

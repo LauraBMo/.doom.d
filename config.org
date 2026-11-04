@@ -59,6 +59,7 @@ good ten seconds to do by hand.
 - [[#org-mode][Org mode]]
   - [[#config][Config]]
   - [[#agenda][Agenda]]
+  - [[#roam-research][Roam Research]]
   - [[#exports][Exports]]
   - [[#captures][Captures]]
   - [[#code-blocks][Code blocks]]
@@ -2521,6 +2522,15 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
  +org-capture-todo-file (expand-file-name "todo.org" org-directory)
  +org-capture-notes-file (expand-file-name "notes.org" org-directory)
  )
+
+;; The .dubtes.org sidecar holds doubt marks, not a note: keep it out of the graph, so a
+;; transcript directory contributes one node (the transcript) instead of two.
+;; Inside `after!': `org-roam-file-exclude-regexp' is a defcustom of org-roam
+;; itself, so at the top level of config.el it is still void when the file
+;; loads -- `add-to-list' then dies with (void-variable) and aborts the boot.
+(after! org-roam
+  (add-to-list 'org-roam-file-exclude-regexp "\\.dubtes\\.org\\'")
+  (add-to-list 'org-roam-file-exclude-regexp "RoamResearch/tags\\.org\\'"))
 #+end_src
 
 *** Inbox triage
@@ -2538,6 +2548,18 @@ refiles into the node it already made instead of creating a second one.
 Any heading counts as an entry except the =* Inbox= container: Orgzly appends
 level-1 headings after that container as readily as it nests them under it, so
 a scope that demanded nesting would silently hide real phone captures.
+
+An entry may open with *directives* — =kind:=, =tags:=, =ref:=, =title:=, one
+per line, before the first blank line.  They are consumed, not filed: =tags:=
+becomes =#+filetags:=, each =ref:= becomes a =:ROAM_REFS:= line in the node's
+drawer, =title:= pre-fills the minibuffer, and =kind: instruccio= refuses to
+file the entry at all, because the graph is written by =my/notes-accept= from a
+proposal, never by a capture.  A misspelled key is an error naming it: an
+ignored =tag:= would lose exactly the tags the capture was made to carry.
+
+The vocabulary the =tags:= values are checked against is
+=~/Dropbox/Org/RoamResearch/tags.org=, as an Org list under =* Vocabulari=.
+An unknown tag warns and is kept — only the key is fatal, never the word.
 
 #+begin_src elisp
 (require 'subr-x)
@@ -2574,10 +2596,15 @@ a scope that demanded nesting would silently hide real phone captures.
 (defun my/inbox--refile-to (node)
   "Refile the entry at point to roam NODE and persist both files."
   (let ((file (org-roam-node-file node)))
-    (org-roam-refile node)
-    (when-let ((buf (find-buffer-visiting file)))
-      (with-current-buffer buf (save-buffer))))
-  (save-buffer))
+    ;; Quiet the mechanical part: visiting the target starts its spell process
+    ;; and writes recentf, and `org-copy-subtree' narrates the cut.  One
+    ;; summary line is enough; errors still reach the echo area.
+    (let ((inhibit-message t))
+      (org-roam-refile node)
+      (when-let ((buf (find-buffer-visiting file)))
+        (with-current-buffer buf (save-buffer)))
+      (save-buffer)))
+  (message "Refiled into %S" (org-roam-node-title node)))
 
 (defun my/inbox--refile ()
   (require 'org-roam)
@@ -2587,20 +2614,124 @@ a scope that demanded nesting would silently hide real phone captures.
 
 (defun my/inbox--entry-content ()
   "Return the entry's content for a new node, children preserved.
-A leafless entry contributes its body alone; one with children contributes
-its whole subtree, so the children keep their nesting."
+Directives are consumed here, not carried into the node: only the body
+travels.  A leafless entry contributes its body alone; one with children
+contributes its heading line, the body after the directives, and the
+children, so the nesting survives."
   (org-with-wide-buffer
-   (let* ((beg (progn (org-back-to-heading t) (point)))
-          (end (org-end-of-subtree t t))
-          (body-beg (progn (goto-char beg) (forward-line 1) (point)))
-          (has-children (and (< body-beg end)
-                             (save-excursion
-                               (goto-char body-beg)
-                               (re-search-forward "^\\*+ " (1- end) t)))))
-     (string-trim
-      (if has-children
-          (buffer-substring-no-properties beg end)
-        (buffer-substring-no-properties body-beg end))))))
+   (save-excursion
+     (let* ((beg (progn (org-back-to-heading t) (point)))
+            (end (org-end-of-subtree t t))
+            (body-beg (my/inbox--directives-end-from beg))
+            (has-children (and (< body-beg end)
+                               (save-excursion
+                                 (goto-char body-beg)
+                                 (re-search-forward "^\\*+ " (1- end) t)))))
+       (string-trim
+        (if has-children
+            (concat (buffer-substring-no-properties beg (line-end-position))
+                    "\n"
+                    (buffer-substring-no-properties body-beg end))
+          (buffer-substring-no-properties body-beg end)))))))
+
+(defvar my/roam-tag-vocabulary-file "~/Dropbox/Org/RoamResearch/tags.org"
+  "Org file holding the closed tag vocabulary triage and the drafter share.")
+
+(defun my/roam-tag-vocabulary ()
+  "Return the tag list from `my/roam-tag-vocabulary-file'.
+Reads the `- tag' items anywhere in that Org file and ignores headings and
+comments, so the file stays readable as a note."
+  (when (file-readable-p my/roam-tag-vocabulary-file)
+    (with-temp-buffer
+      (insert-file-contents my/roam-tag-vocabulary-file)
+      (let (tags)
+        (goto-char (point-min))
+        (while (re-search-forward "^[ \t]*-[ \t]+\\([^ \t\n]+\\)[ \t]*$" nil t)
+          (push (match-string-no-properties 1) tags))
+        (nreverse tags)))))
+
+(defvar my/inbox-directive-keys '("kind" "tags" "ref" "title")
+  "Keys recognised in the block of lines directly under an inbox heading.")
+
+(defvar my/inbox-kinds '("memoria" "idea" "instruccio" "tasca")
+  "Allowed values for the `kind' directive.")
+
+(defun my/inbox--directive-line-p ()
+  "Non-nil when the current line looks like a directive attempt.
+An attempt is a lowercase key, a colon and a space.  The test is about
+shape, not membership, so a misspelled key is reported instead of being
+filed as body text."
+  (save-excursion
+    (beginning-of-line)
+    (looking-at "^[a-z][a-z-]\\{1,12\\}:[ \t]")))
+
+(defun my/inbox--directives ()
+  "Return the entry's directives as an alist, tightest block only.
+Only the contiguous run of directive lines under the heading counts: the
+first blank line or the first plain body line ends it, so a body that
+happens to contain a colon is never re-read as a directive."
+  (org-with-wide-buffer
+   (save-excursion
+     (org-back-to-heading t)
+     (forward-line 1)
+     (let (alist)
+       (while (and (not (eobp)) (my/inbox--directive-line-p))
+         (let* ((key (progn (beginning-of-line)
+                            (re-search-forward
+                             "^\\([a-z][a-z-]\\{1,12\\}\\):[ \t]"
+                             (line-end-position) t)
+                            (match-string 1)))
+                (value (string-trim
+                        (buffer-substring-no-properties
+                         (point) (line-end-position)))))
+           (unless (member key my/inbox-directive-keys)
+             (user-error "Unknown inbox directive %S on line %d; expected one of %s"
+                         key (line-number-at-pos)
+                         (string-join my/inbox-directive-keys ", ")))
+           (push (cons key value) alist))
+         (forward-line 1))
+       (nreverse alist)))))
+
+(defun my/inbox--directives-end-from (beg)
+  "Position after the last directive line of the entry starting at BEG.
+BEG is passed in rather than found: a caller is usually sitting at the
+subtree's end by the time it asks, where `org-back-to-heading' answers
+about the NEXT entry instead of this one."
+  (org-with-wide-buffer
+   (save-excursion
+     (goto-char beg)
+     (forward-line 1)
+     (while (and (not (eobp)) (my/inbox--directive-line-p))
+       (forward-line 1))
+     (point))))
+
+(defun my/inbox--directives-end ()
+  "Buffer position after the directive block of the entry at point."
+  (my/inbox--directives-end-from (progn (org-back-to-heading t) (point))))
+
+(defun my/inbox--tags (&optional directives)
+  "Return the entry's tags as a list, split on spaces and commas."
+  (let ((value (cdr (assoc "tags" (or directives (my/inbox--directives))))))
+    (when value (delete-dups (split-string value "[ ,]+" t)))))
+
+(defun my/inbox--refs (&optional directives)
+  "Return every `ref' value in order, one line per reference."
+  (let (refs)
+    (dolist (cell (or directives (my/inbox--directives)))
+      (when (equal (car cell) "ref")
+        (push (cdr cell) refs)))
+    (nreverse refs)))
+
+(defun my/inbox--warn-unknown-tags (tags)
+  "Warn about TAGS outside `my/roam-tag-vocabulary-file'.
+A warning, never an error: a new word can be a deliberate act, and losing
+the capture over vocabulary would be worse than adding the tag later."
+  (when (and tags (file-readable-p my/roam-tag-vocabulary-file))
+    (let ((known (my/roam-tag-vocabulary)))
+      (dolist (tag tags)
+        (unless (member tag known)
+          (message "New tag %S kept; add it to %s if it should be permanent."
+                   tag my/roam-tag-vocabulary-file))))))
 
 (defun my/inbox--new-node-file (title)
   "Return an unused timestamped file name for a node titled TITLE."
@@ -2608,10 +2739,10 @@ its whole subtree, so the children keep their nesting."
                    (org-roam-node-slugify title)
                  (downcase (replace-regexp-in-string "[^[:alnum:]]+" "_" title))))
          (stem (format-time-string "%Y%m%d%H%M%S"))
-         (file (expand-file-name (format "%s-%s.org" stem slug) org-roam-directory))
+         (file (expand-file-name (format "%s_%s.org" stem slug) org-roam-directory))
          (n 1))
     (while (file-exists-p file)
-      (setq file (expand-file-name (format "%s-%s-%d.org" stem slug n)
+      (setq file (expand-file-name (format "%s_%s-%d.org" stem slug n)
                                    org-roam-directory)
             n (1+ n)))
     file))
@@ -2625,10 +2756,14 @@ its whole subtree, so the children keep their nesting."
   (save-buffer))
 
 (defun my/inbox--create (entry-title)
-  "Create a new roam node from the entry titled ENTRY-TITLE."
+  "Create a new roam node from the entry titled ENTRY-TITLE.
+Directives are applied: `title' pre-fills the minibuffer, `tags' becomes
+`#+filetags:', and each `ref' becomes a `:ROAM_REFS:' line in the drawer."
   (require 'org-roam)
   (require 'org-id)
-  (let* ((title (string-trim (read-string "New roam node title: " entry-title)))
+  (let* ((directives (my/inbox--directives))
+         (suggested (or (cdr (assoc "title" directives)) entry-title))
+         (title (string-trim (read-string "New roam node title: " suggested)))
          (existing (and (not (string-empty-p title))
                         (seq-find (lambda (node)
                                     (string= (org-roam-node-title node) title))
@@ -2641,71 +2776,397 @@ its whole subtree, so the children keep their nesting."
       (my/inbox--refile-to existing))
      (t
       (let ((content (my/inbox--entry-content))
+            (refs (my/inbox--refs directives))
+            (tags (my/inbox--tags directives))
             (id (org-id-new))
             (file (my/inbox--new-node-file title)))
-        (with-current-buffer (find-file-noselect file)
-          (erase-buffer)
-          (insert "#+title: " title "\n\n"
-                  ":PROPERTIES:\n:ID:       " id "\n:END:\n\n"
-                  content)
-          (unless (bolp) (newline))
-          (org-mode)
-          (save-buffer))
-        (org-id-add-location id file)
-        (my/inbox--replace-entry-with-link id entry-title)
+        (my/inbox--warn-unknown-tags tags)
+        ;; `find-file-noselect' already puts a .org file in `org-mode'; calling
+        ;; `org-mode' again re-initialises it and kills/restarts the buffer's
+        ;; spell process.  Quiet the mechanical visits; the summary below and
+        ;; every error still reach the echo area.
+        (let ((inhibit-message t))
+          (with-current-buffer (find-file-noselect file)
+            (erase-buffer)
+            ;; The ID drawer goes ABOVE `#+title:'.  org-roam reads a file
+            ;; node's ID with `org-id-get' at point-min, and a drawer placed
+            ;; after the keywords is invisible to it: the file gets a row in
+            ;; `files' but none in `nodes', so `org-roam-node-find' stays
+            ;; empty.  Verified 2026-10-23 (CONFIG-NOTES).
+            (insert ":PROPERTIES:\n:ID:       " id "\n")
+            (dolist (ref refs)
+              (insert ":ROAM_REFS: " ref "\n"))
+            (insert ":END:\n#+title: " title "\n")
+            (when tags
+              (insert "#+filetags: :" (string-join tags ":") ":\n"))
+            (insert "\n" content)
+            (unless (bolp) (newline))
+            (save-buffer))
+          (org-id-add-location id file)
+          (my/inbox--replace-entry-with-link id entry-title))
         (message "Created %s" file))))))
 
 (defun my/inbox--demote ()
   "Move the entry at point to my.org as a plain TODO."
-  (let* ((file (expand-file-name my/inbox-demote-file))
-         (target (with-current-buffer (find-file-noselect file)
-                   (org-with-wide-buffer
-                    (goto-char (point-min))
-                    (unless (re-search-forward
-                             (format "^\\*+[ \t]+%s[ \t]*$"
-                                     (regexp-quote my/inbox-demote-heading))
-                             nil t)
-                      (user-error "No %S heading in %s"
-                                  my/inbox-demote-heading file))
-                    (copy-marker (match-beginning 0))))))
-    (org-cut-subtree)
-    (save-buffer)
-    (with-current-buffer (marker-buffer target)
-      (org-with-wide-buffer
-       (goto-char target)
-       (let ((level (org-get-valid-level (org-current-level) 1)))
-         (goto-char (org-end-of-subtree t t))
-         (unless (bolp) (newline))
-         (newline)
-         (org-paste-subtree level))
-       (org-back-to-heading t)
-       (unless (equal (org-get-todo-state) "TODO")
-         (org-todo "TODO"))
-       (save-buffer))
-      (message "Demoted to TODO under %S in %s"
-               my/inbox-demote-heading my/inbox-demote-file))))
+  ;; Same quieting as the other outcomes: visiting my.org starts its spell
+  ;; process, and org narrates the cut and the TODO state change.
+  (let ((inhibit-message t))
+    (let* ((file (expand-file-name my/inbox-demote-file))
+           (target (with-current-buffer (find-file-noselect file)
+                     (org-with-wide-buffer
+                      (goto-char (point-min))
+                      (unless (re-search-forward
+                               (format "^\\*+[ \t]+%s[ \t]*$"
+                                       (regexp-quote my/inbox-demote-heading))
+                               nil t)
+                        (user-error "No %S heading in %s"
+                                    my/inbox-demote-heading file))
+                      (copy-marker (match-beginning 0))))))
+      (org-cut-subtree)
+      (save-buffer)
+      (with-current-buffer (marker-buffer target)
+        (org-with-wide-buffer
+         (goto-char target)
+         (let ((level (org-get-valid-level (org-current-level) 1)))
+           (goto-char (org-end-of-subtree t t))
+           (unless (bolp) (newline))
+           (newline)
+           (org-paste-subtree level))
+         (org-back-to-heading t)
+         (unless (equal (org-get-todo-state) "TODO")
+           (org-todo "TODO"))
+         (save-buffer)))))
+  (message "Demoted to TODO under %S in %s"
+           my/inbox-demote-heading my/inbox-demote-file))
 
+(defun my/inbox--instruction ()
+  "Show the entry as an instruction to the AI and leave it in the inbox.
+Nothing is filed: the graph is written by `my/notes-accept' from a
+proposal, so an instruction has to be executed deliberately, in a session
+where the author can answer."
+  (let ((body (my/inbox--entry-content))
+        (title (org-get-heading t t t t)))
+    (with-current-buffer (get-buffer-create "*inbox instruccio*")
+      (erase-buffer)
+      (insert "#+title: " title "\n\n" body "\n")
+      (goto-char (point-min))
+      (display-buffer (current-buffer)))
+    (message "Instruction %S left in the inbox; nothing was filed." title)))
+
+(defvar my/note-drafter-command (expand-file-name "~/.local/bin/note-drafter")
+  "The drafter: turn a capture into a proposal, never into a note.")
+
+(defun my/inbox-draft ()
+  "Ask the drafter for a proposal on the entry at point, shown in a buffer.
+The entry is not touched and nothing is filed: a proposal is something to
+read, then act on with the triage outcomes.  A typed capture gets exactly
+the same proposal a voice note gets, because both go through the same
+command with --text."
+  (interactive)
+  (my/inbox--assert-entry)
+  (unless (file-executable-p my/note-drafter-command)
+    (user-error "No drafter at %s" my/note-drafter-command))
+  ;; The directives are echoed into the capture on purpose: they are the
+  ;; author's own words (kind, tags, refs) and the drafter should read them
+  ;; the way it reads a spoken instruction, not have them silently stripped.
+  (let ((text (concat (org-get-heading t t t t) "\n\n"
+                      (mapconcat (lambda (cell)
+                                   (format "%s: %s" (car cell) (cdr cell)))
+                                 (my/inbox--directives) "\n")
+                      (if (my/inbox--directives) "\n\n" "")
+                      (my/inbox--entry-content)))
+        (tmp (make-temp-file "inbox-capture" nil ".txt")))
+    (unwind-protect
+        (progn
+          (with-temp-file tmp (insert text))
+          (with-current-buffer (get-buffer-create "*inbox proposal*")
+            (erase-buffer)
+            ;; The drafter is a shell command: let its stderr reach the echo
+            ;; area, but quiet the chatter of starting a fresh process.
+            (let ((inhibit-message t))
+              (call-process my/note-drafter-command nil (current-buffer) nil
+                            "--text" tmp))
+            (org-mode)
+            (goto-char (point-min))
+            (display-buffer (current-buffer)))
+          (message "Proposal in *inbox proposal*; nothing was filed."))
+      (delete-file tmp))))
 (defun my/inbox-triage ()
-  "Triage the inbox entry at point into one of exactly three destinations.
+  "Triage the inbox entry at point into one of three destinations.
 Refile into an existing org-roam node, create a new roam node (the entry
 becomes a link to it), or demote to a plain TODO in my.org.  Every outcome
-moves the entry out of the inbox, so a second run is a no-op."
+moves the entry out of the inbox, so a second run is a no-op.
+
+An entry whose `kind' directive is `instruccio' is the one exception: it
+is shown in a buffer and left where it is, because a capture never writes
+the graph."
   (interactive)
   (my/inbox--assert-entry)
   (let* ((entry-title (org-get-heading t t t t))
-         (choice (completing-read
-                  (format "Triage %S: " entry-title)
-                  '("Refile into an existing roam node"
-                    "Create a new roam node"
-                    "Demote to a plain TODO in my.org")
-                  nil t)))
-    (cond ((string-prefix-p "Refile" choice) (my/inbox--refile))
-          ((string-prefix-p "Create" choice) (my/inbox--create entry-title))
-          ((string-prefix-p "Demote" choice) (my/inbox--demote))
-          (t (user-error "No outcome selected")))))
+         (kind (cdr (assoc "kind" (my/inbox--directives)))))
+    (when (and kind (not (member kind my/inbox-kinds)))
+      (user-error "Unknown kind %S; expected one of %s"
+                  kind (string-join my/inbox-kinds ", ")))
+    (if (equal kind "instruccio")
+        (my/inbox--instruction)
+      (let ((choice (completing-read
+                     (format "Triage %S: " entry-title)
+                     '("Refile into an existing roam node"
+                       "Create a new roam node"
+                       "Demote to a plain TODO in my.org")
+                     nil t)))
+        (cond ((string-prefix-p "Refile" choice) (my/inbox--refile))
+              ((string-prefix-p "Create" choice) (my/inbox--create entry-title))
+              ((string-prefix-p "Demote" choice) (my/inbox--demote))
+              (t (user-error "No outcome selected")))))))
+
+(defvar my/notes-book-directory (expand-file-name "~/Dropbox/LaLaura/data/voice-notes")
+  "One directory per transcript; the drafter writes proposal.org beside it.")
+
+(defvar my/notes-manuscript-file (expand-file-name "~/Dropbox/LaLaura/Laura.org")
+  "The book.  Promotion only ever appends a section to it.")
+
+(defun my/notes--property (name)
+  "Value of drawer property NAME in the current buffer, or nil."
+  (save-excursion
+    (goto-char (point-min))
+    (when (re-search-forward (concat "^:" name ":[[:space:]]*") nil t)
+      (let ((beg (match-end 0)))
+        (goto-char beg)
+        (string-trim (buffer-substring-no-properties beg (line-end-position)))))))
+
+(defun my/notes--stub-p ()
+  "Non-nil when the current buffer is a roam stub the drafter has not filled."
+  (and (derived-mode-p 'org-mode)
+       (buffer-file-name)
+       (save-excursion
+         (goto-char (point-min))
+         (re-search-forward "^:GENERATED:[[:space:]]*stub[[:space:]]*$" nil t))))
+
+(defun my/notes--transcript-dir (id)
+  "Directory under `my/notes-book-directory' whose transcript carries ID."
+  (when (and id (file-directory-p my/notes-book-directory))
+    (seq-find
+     (lambda (dir)
+       (let ((org (expand-file-name
+                   (concat (file-name-nondirectory (directory-file-name dir)) ".org")
+                   dir)))
+         (and (file-readable-p org)
+              (with-temp-buffer
+                (insert-file-contents org)
+                (goto-char (point-min))
+                (re-search-forward
+                 (concat "^:ID:[[:space:]]*" (regexp-quote id) "[[:space:]]*$") nil t)))))
+     (directory-files my/notes-book-directory t "^[^.]"))))
+
+(defun my/notes--proposal-values (keyword file)
+  "Every value of #+KEYWORD in the proposal at FILE, in order."
+  (when (file-readable-p file)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (let (values)
+        ;; "#+" must be quoted as a whole: a bare "#+" is "one or more #", so it
+        ;; would demand #titles: and never match the real #+titles: line.
+        (while (re-search-forward
+                (concat "^" (regexp-quote (concat "#+" keyword)) ":[[:space:]]*")
+                nil t)
+          (push (string-trim (buffer-substring-no-properties
+                              (match-end 0) (line-end-position)))
+                values))
+        (nreverse values)))))
+
+(defun my/notes--proposal-value (keyword file)
+  (car (my/notes--proposal-values keyword file)))
+
+(defun my/notes--proposal-section (name file)
+  "Body text under the heading NAME of the proposal at FILE."
+  (when (file-readable-p file)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (org-mode)
+      (goto-char (point-min))
+      (when (re-search-forward
+             (concat "^[*]+[[:space:]]+" (regexp-quote name) "[[:space:]]*$") nil t)
+        (let ((beg (progn (forward-line 1) (point)))
+              (end (save-excursion
+                     (forward-line 1)
+                     (if (re-search-forward "^[*]+[[:space:]]+" nil t)
+                         (match-beginning 0)
+                       (point-max)))))
+          (string-trim (buffer-substring-no-properties beg end)))))))
+
+(defun my/notes--the-section (name)
+  "Section NAME of the current buffer, heading included, or nil."
+  (save-excursion
+    (goto-char (point-min))
+    (when (re-search-forward
+           (concat "^[*]+[[:space:]]+" (regexp-quote name) "[[:space:]]*$") nil t)
+      (let ((beg (match-beginning 0)))
+        (string-trim (buffer-substring-no-properties beg (org-end-of-subtree t t)))))))
+
+(defun my/notes--slug (title)
+  (if (fboundp 'org-roam-node-slugify)
+      (org-roam-node-slugify title)
+    (downcase (replace-regexp-in-string "[^[:alnum:]]+" "_" title))))
+
+(defun my/notes--node-id-by-title (title)
+  (when (fboundp 'org-roam-node-list)
+    (when-let ((node (seq-find (lambda (n) (string= (org-roam-node-title n) title))
+                               (ignore-errors (org-roam-node-list)))))
+      (org-roam-node-id node))))
+
+(defun my/notes--link-line (title)
+  "Render a proposal link candidate: a real link only for a node that exists."
+  (if-let ((id (my/notes--node-id-by-title title)))
+      (format "- [[id:%s][%s]]" id title)
+    (format "- %s (no existeix encara)" title)))
+
+(defun my/notes--proposal-file-at-point ()
+  "The proposal beside the transcript this node was made from.
+Keyed on :SOURCE_TRANSCRIPT:, not on the node's own :ID: -- the transcript
+has its own id and matching the wrong one finds nothing."
+  (let* ((tid (my/notes--property "SOURCE_TRANSCRIPT"))
+         (dir (my/notes--transcript-dir tid)))
+    (and dir (expand-file-name "proposal.org" dir))))
+
+(defun my/notes--tags (proposal)
+  "The proposal's tags, unknown words kept but reported."
+  (let ((tags (seq-mapcat
+               (lambda (line)
+                 (mapcar (lambda (word) (string-remove-prefix "+" word))
+                         (split-string line "[ ,]+" t)))
+               (my/notes--proposal-values "tags" proposal))))
+    (my/inbox--warn-unknown-tags tags)
+    (delete-dups tags)))
+
+(defun my/notes--note-text (id transcript audio title kind tags summary links quotes questions keep proposal)
+  (concat
+   ":PROPERTIES:" "\n"
+   ":ID: " id "\n"
+   (if transcript (concat ":SOURCE_TRANSCRIPT: " transcript "\n") "")
+   (if audio (concat ":SOURCE_AUDIO: " audio "\n") "")
+   (mapconcat (lambda (ref) (concat ":ROAM_REFS: " ref "\n"))
+              (my/notes--proposal-values "refs" proposal) "")
+   ":END:" "\n"
+   "#+title: " title "\n"
+   (if tags (concat "#+filetags: :" (string-join tags ":") ":\n") "")
+   (if kind (concat "#+kind: " kind "\n") "")
+   "\n"
+   (if summary (concat "* Resum\n" summary "\n\n") "")
+   (if links (concat "* Enllacos\n" (mapconcat #'my/notes--link-line links "\n") "\n\n") "")
+   (if quotes (concat "* Cites\n" quotes "\n\n") "")
+   (if questions (concat "* Preguntes obertes\n"
+                         (mapconcat (lambda (line) (concat "- " line)) questions "\n")
+                         "\n\n") "")
+   keep))
+
+(defun my/notes-accept ()
+  "Turn the stub at point into a note, using the drafter's proposal.
+The node keeps its :ID:, its transcript and its audio; :GENERATED: goes
+away and the file is renamed after the chosen title.  The title is chosen
+from the proposal's options -- the drafter proposes, the author decides --
+and no prose is invented: this files the skeleton, the writing is yours."
+  (interactive)
+  (require 'org-id)
+  (unless (my/notes--stub-p)
+    (user-error "Not on a stub: expected a node carrying :GENERATED: stub"))
+  (let* ((proposal (my/notes--proposal-file-at-point))
+         (id (my/notes--property "ID"))
+         (titles (seq-mapcat
+                  (lambda (line) (split-string line "[|]" t "[[:space:]]+"))
+                  (my/notes--proposal-values "titles" proposal)))
+         (title (cond ((null titles) (org-get-title))
+                      ((= (length titles) 1) (car titles))
+                      (t (completing-read "Note title: " titles nil nil (car titles)))))
+         (kind (my/notes--proposal-value "kind" proposal))
+         (summary (my/notes--proposal-value "summary" proposal))
+         (links (seq-mapcat (lambda (line) (split-string line "[|]" t "[[:space:]]+"))
+                            (my/notes--proposal-values "links" proposal)))
+         (questions (my/notes--proposal-values "open-questions" proposal))
+         (quotes (my/notes--proposal-section "Quotes" proposal))
+         (keep (or (my/notes--the-section "Transcripcio") ""))
+         (text (my/notes--note-text id
+                                    (my/notes--property "SOURCE_TRANSCRIPT")
+                                    (my/notes--property "SOURCE_AUDIO")
+                                    title kind (my/notes--tags proposal)
+                                    summary links quotes questions keep proposal))
+         (old (buffer-file-name))
+         ;; Same naming rule as triage: <stamp>_<slug>.org in the graph root.
+         ;; Provenance is already in :SOURCE_TRANSCRIPT:, not in the name.
+         (new (my/inbox--new-node-file title)))
+    (unless proposal
+      (user-error "No transcript with a proposal for %s" id))
+    (with-temp-file old (insert text))
+    (set-buffer-modified-p nil)
+    (kill-buffer)
+    (unless (equal old new)
+      (rename-file old new t)
+      (ignore-errors (org-roam-db-clear-file old))
+      (ignore-errors (org-roam-db-update-file new)))
+    (org-id-add-location id new)
+    (let ((buf (find-file-noselect new))) (message "Accepted %S; the prose is yours." title))))
+
+(defun my/notes--manuscript-headings ()
+  (with-current-buffer (find-file-noselect my/notes-manuscript-file)
+    (org-with-wide-buffer
+     (let (out)
+       (goto-char (point-min))
+       (while (re-search-forward "^[*]+[[:space:]]+" nil t)
+         (push (string-trim (buffer-substring-no-properties
+                             (match-end 0) (line-end-position)))
+               out))
+       (nreverse out)))))
+
+(defun my/notes--node-body ()
+  "The node's text below its drawer and #+ keywords."
+  (save-excursion
+    (goto-char (point-min))
+    (while (and (not (eobp))
+                (or (looking-at "^:.*:")
+                    (looking-at "^#+")
+                    (looking-at "^[[:space:]]*$")))
+      (forward-line 1))
+    (string-trim (buffer-substring-no-properties (point) (point-max)))))
+
+(defun my/notes-promote ()
+  "Append the node at point to the manuscript, with a link back to it.
+Refuses a second time: the :PROMOTED: stamp is the record that it went."
+  (interactive)
+  (require 'org-id)
+  (unless (buffer-file-name) (user-error "Promote works from a saved note"))
+  (let ((id (my/notes--property "ID"))
+        (stamp (format-time-string "%Y-%m-%dT%H:%M")))
+    (unless id (user-error "No :ID: here: promote works from a roam node"))
+    (when (my/notes--property "PROMOTED")
+      (user-error "Already promoted on %s" (my/notes--property "PROMOTED")))
+    (unless (file-readable-p my/notes-manuscript-file)
+      (user-error "No manuscript at %s" my/notes-manuscript-file))
+    (let* ((title (or (org-get-title) (org-get-heading t t t t)))
+           (chapter (completing-read "Chapter in the manuscript: "
+                                     (my/notes--manuscript-headings) nil t))
+           (body (my/notes--node-body)))
+      (with-current-buffer (find-file-noselect my/notes-manuscript-file)
+        (org-with-wide-buffer
+         (goto-char (point-min))
+         (unless (re-search-forward
+                  (concat "^[*]+[[:space:]]+" (regexp-quote chapter) "[[:space:]]*$") nil t)
+           (user-error "No chapter %S in %s" chapter my/notes-manuscript-file))
+         (goto-char (org-end-of-subtree t t))
+         (unless (bolp) (newline))
+         (insert "\n** " title "\n\n"
+                 "Promogut de [[id:" id "][" title "]] el " stamp ".\n\n"
+                 body "\n")
+         (save-buffer)))
+      (org-set-property "PROMOTED" stamp)
+      (save-buffer)
+      (message "Promoted %S into %S." title chapter))))
 
 (map! :leader
-      :desc "Triage inbox entry" "n r t" #'my/inbox-triage)
+      :desc "Triage inbox entry" "n r t" #'my/inbox-triage
+      :desc "Draft a proposal for this inbox entry" "n r d" #'my/inbox-draft
+      :desc "Accept a voice-note proposal" "n r a" #'my/notes-accept
+      :desc "Promote a node into the manuscript" "n r p" #'my/notes-promote)
 #+end_src
 
 *** Web graph (org-roam-ui, our fork)

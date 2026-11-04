@@ -20,3 +20,6 @@
 /local/lisp/brusts-latex-cdlatex.el
 # Byte-compiled user config (see config.org: "Keeping config.elc fresh").
 *.elc
+
+# org-roam's sqlite index: derived cache, rebuilt by `org-roam-db-sync`.
+/local/org-roam.db
