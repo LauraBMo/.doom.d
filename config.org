@@ -1087,7 +1087,12 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
         (display-buffer-in-direction (direction . right) (window-width . 0.35))))
       (symbol (vertico-sort-function . vertico-sort-alpha))
       (recentf reverse (vertico-count . 20))
-      )) ; Fallback for everything else
+      ;; Catch-all for categories with no entry of their own.  It has to be an entry:
+      ;; `vertico-multiform--lookup' takes the first match, and this `setq' has already
+      ;; thrown away whatever Doom added, so a category without one gets NO settings at
+      ;; all.  `vertico-count' repeats Doom's global 17 (vertico/config.el:46), so this
+      ;; changes nothing; it only makes the fallthrough explicit.  (REVIEW: 2026-10-21.)
+      (t (vertico-count . 17))))
 
   ;; Commands: override categories for specific functions
   (setq vertico-multiform-commands
@@ -1106,7 +1111,12 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
       ;; Keep Doom's own transform: Doom's `use-package! vertico-multiform :config'
       ;; contributes `+vertico-highlight-enabled-mode-fn' to this same entry, and the
       ;; `setq' above now replaces that list instead of being shadowed by it.
-      (execute-extended-command unobtrusive
+      ;; No display style here on purpose: `unobtrusive' meant
+      ;; `vertico-unobtrusive-mode', which sets `vertico-count' to 1, drops the
+      ;; ellipsis and forces flat display (vertico-unobtrusive.el) — one candidate
+      ;; on one line, with the marginalia column unreachable.  Plain vertico is
+      ;; Doom's own default for this command.  (REVIEW: 2026-10-21.)
+      (execute-extended-command
        (+vertico-transform-functions . +vertico-highlight-enabled-mode-fn)
        (:keymap "X" execute-extended-command-for-buffer))
       (describe-symbol
