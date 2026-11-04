@@ -1,6 +1,6 @@
 ;; ARCHIVED 2026-10-16 -- not loaded by anything.  The ollama-buddy configuration this
-;; belongs to is parked in config.org (REVIEW.org F-D4/F-D13); its known defects (F-G1,
-;; F-G2, F-G3) are documented but deliberately unfixed.  Kept for reference.
+;; belongs to is parked in config.org; its known defects are deliberately left unfixed.
+;; Kept for reference.
 
 ;;; zbmath.el --- ZBMath backend for biblio.el
 
