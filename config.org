@@ -967,14 +967,22 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
 (defun brust-doom-project-find-file--add-hidden-files-option (orig-fun &rest args)
   "With a prefix argument, offer every file: hidden and gitignored included."
   (if (and current-prefix-arg (fboundp 'consult-fd))
-      (let ((consult-fd-args "fdfind --color=never -i -H -I --regex "))
+      ;; `fd', not `fdfind': the latter is Debian's rename and is not installed here
+      ;; (`/usr/bin/fd' is; verified 2026-10-21).  Without this the C-u path of the
+      ;; advice below called a binary that does not exist.
+      (let ((consult-fd-args "fd --color=never -i -H -I --regex "))
         (consult-fd default-directory)
         t)
     (apply orig-fun args)))
 
 ;; (advice-remove 'doom-project-find-file #'brust-doom-project-find-file--add-hidden-files-option)
 ;; (advice-add 'doom-project-find-file :around #'brust-doom-project-find-file--add-hidden-files-option)
-(advice-add 'doom-project-find-file :before-until #'brust-doom-project-find-file--add-hidden-files-option)
+;; `:around', not `:before-until': only `:around' passes the original FUNCTION as the
+;; first argument.  `:before-until' passes the function's own arguments, so `orig-fun'
+;; was bound to the DIR argument and the no-prefix path ran (apply "~/Dropbox/Org" nil)
+;; -- "Invalid function: \"~/Dropbox/Org\"" for +default/find-in-notes and for the
+;; SPC f z bindings, both of which pass a directory.  (REVIEW: 2026-10-21.)
+(advice-add 'doom-project-find-file :around #'brust-doom-project-find-file--add-hidden-files-option)
 #+end_src
 
 *** Jumping to specific dirs
