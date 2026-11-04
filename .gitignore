@@ -18,3 +18,5 @@
 /local/lisp/brusts-latex-config.el
 /local/lisp/brusts-latex-reftex.el
 /local/lisp/brusts-latex-cdlatex.el
+# Byte-compiled user config (see config.org: "Keeping config.elc fresh").
+*.elc

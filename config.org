@@ -41,6 +41,7 @@ good ten seconds to do by hand.
   - [[#enabling][Enabling]]
   - [[#window-display][Window display]]
   - [[#killing-a-buffer-must-always-work][Killing a buffer must always work]]
+  - [[#keeping-configelc-fresh][Keeping =config.elc= fresh]]
 - [[#mode-line][Mode Line]]
   - [[#doom-space][Doom space]]
   - [[#display-time][Display time]]
@@ -440,6 +441,63 @@ and so aborts the kill.  See the comment above."
     (when (window-dedicated-p window)
       (set-window-dedicated-p window nil)))
   (kill-current-buffer))
+#+end_src
+
+** Keeping =config.elc= fresh
+
+Emacs loads =config.elc= only when it is not older than =config.el=, so a stale
+byte-compiled file is harmless -- but with none at all the 146 KB =config.el= is
+evaluated as source on every start: 390 ms of a ~1.0 s init, measured 2026-10-21.
+
+Doom never compiles =$DOOMDIR/config.el= itself (=doom-profiles.el= compiles only the
+profile bootstrap), and =emacs --batch= cannot do it either: =--batch= implies =-q=, so
+Doom's =early-init.el= never loads and =map!= is unbound.  So compile from the running
+instance, on an idle timer, for the NEXT start.
+
+#+begin_src elisp :tangle no
+(defun brust--compile-config-maybe-h ()
+  "Byte-compile CONFIG.EL in a child Emacs when CONFIG.ELC is stale or missing.
+
+A child, not `byte-compile-file' in this session: compilation macroexpands
+`map!`, and how that expands depends on what happens to be loaded.  Compiling
+here at idle produced  Error: proper-list-p, ("l" . "BMO")  in a real session
+while the same file compiled fine from a fresh instance.  The child loads Doom
+from scratch -- the same state the next start will be in -- and a crash, a hang
+or a prompt inside it cannot reach this session.
+A pty is required because `--batch' implies `-q', which skips Doom's
+`early-init.el' entirely, and then `map!' is undefined."
+  (interactive)
+  (let ((el (expand-file-name "config.el" doom-user-dir))
+        (elc (expand-file-name "config.elc" doom-user-dir)))
+    (cond
+     ((not (file-readable-p el))
+      (display-warning 'brust/config-elc (format "no such file: %s" el) :warning))
+     ((not (file-newer-than-file-p el elc)) nil) ; also nil when ELC is current
+     (t
+      (message "config.el changed: byte-compiling it in a child Emacs...")
+      (condition-case err
+          (let* ((command (list (expand-file-name invocation-name invocation-directory)
+                                "--init-directory" doom-emacs-dir "-nw" "--eval"
+                                (format "(progn (byte-compile-file %S) (kill-emacs))" el)))
+                 (proc (make-process :name "doom-config-compile"
+                                     :noquery t
+                                     :connection-type 'pty
+                                     :command command)))
+            (while (process-live-p proc) (accept-process-output proc 0.2))
+            (when-let* ((buf (process-buffer proc))) (kill-buffer buf))
+            (if (file-newer-than-file-p el elc)
+                (display-warning 'brust/config-elc
+                                 (format "child compile %s did not refresh %s"
+                                         (process-exit-status proc) elc)
+                                 :warning)
+              (message "config.elc refreshed; next start will load it")))
+        (error (display-warning 'brust/config-elc
+                                (format "could not compile config.el: %s"
+                                        (error-message-string err))
+                                :warning)))))))
+
+(add-hook 'emacs-startup-hook
+          (lambda () (run-with-idle-timer 10 nil #'brust--compile-config-maybe-h)))
 #+end_src
 
 * Mode Line
