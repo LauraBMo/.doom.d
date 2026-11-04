@@ -2913,7 +2913,7 @@ these two at load time.  The copy stays here, parked, so the section still reads
 *** Sage code blocks
 
 #+begin_src elisp :tangle no
-(package! ob-sagemath)
+;; (package! ob-sagemath)
 #+end_src
 
 #+begin_src elisp :tangle no
@@ -2922,46 +2922,46 @@ these two at load time.  The copy stays here, parked, so the section still reads
 ;;   :ensure t
 ;;   :defer t)
 
-(after! org
-  (defun cape-sage-block (&optional interactive)
-    "Complete SageMath in Org or Markdown code block.
-This Capf is particularly useful for literate Emacs configurations.
-If INTERACTIVE is nil the function acts like a Capf."
-    (interactive (list t))
-    (cond
-     (interactive
+;; (after! org
+;; (defun cape-sage-block (&optional interactive)
+;; "Complete SageMath in Org or Markdown code block.
+;; This Capf is particularly useful for literate Emacs configurations.
+;; If INTERACTIVE is nil the function acts like a Capf."
+;; (interactive (list t))
+;; (cond
+;; (interactive
       ;; No code block check. Always complete Elisp when command was
       ;; explicitly invoked interactively.
-      (cape-interactive #'sage-shell-edit:completion-at-point-func))
-     ((cape--inside-block-p "sage" "sagemath" "jupyter-sage")
-      (sage-shell-edit:completion-at-point-func))))
-
-  (add-hook! '(org-mode-hook markdown-mode-hook)
-    (defun +corfu-add-cape-sage-block-h ()
-      (add-hook 'completion-at-point-functions #'cape-sage-block 0 t)))
-
+;; (cape-interactive #'sage-shell-edit:completion-at-point-func))
+;; ((cape--inside-block-p "sage" "sagemath" "jupyter-sage")
+;; (sage-shell-edit:completion-at-point-func))))
+;;
+;; (add-hook! '(org-mode-hook markdown-mode-hook)
+;; (defun +corfu-add-cape-sage-block-h ()
+;; (add-hook 'completion-at-point-functions #'cape-sage-block 0 t)))
+;;
   ;; (cl-pushnew (cons "jupyter-sage" 'sage-shell:sage)
   ;;             org-src-lang-modes :key #'car)
-
+;;
   ;; (setq org-babel-default-header-args:jupyter-sage '((:async . "yes")
   ;;                                                    (:session . "*Sage*")
   ;;                                                    (:kernel . "sage")))
-
+;;
   ;; Ob-sagemath supports only evaluating with a session.
-  (require 'ob-sagemath)
-  (setq org-babel-default-header-args:sage '((:session . t)
-                                             (:results . "output")))
-  (org-babel-do-load-languages
-   'org-babel-load-languages
-   '((emacs-lisp . t)
-     (julia . t)
+;; (require 'ob-sagemath)
+;; (setq org-babel-default-header-args:sage '((:session . t)
+;; (:results . "output")))
+;; (org-babel-do-load-languages
+;; 'org-babel-load-languages
+;; '((emacs-lisp . t)
+;; (julia . t)
      ;; (sagemath . t)
-     (sage . t)
-     (latex . t)
-     (python . t)
+;; (sage . t)
+;; (latex . t)
+;; (python . t)
      ;; (jupyter . t)
-     ))
-  )
+;; ))
+;; )
 #+end_src
 ** Templates
 *** Delete unwanted
@@ -2982,7 +2982,7 @@ If INTERACTIVE is nil the function acts like a Capf."
 
 (after! org
   (brust-org-mode--add-structure-template-alist
-   (list (cons "ps" "src sage")
+   (list ; (cons "ps" "src sage") — retired 2026-10-24
          (cons "pp" "src python")
          (cons "ee" "src elisp")
          (cons "ep" "src elisp :tangle packages.el")
@@ -3167,12 +3167,12 @@ and execute the src blocs of code in that process.
 *** Eval Sage blocks
 
 #+begin_src elisp :tangle no
-(defun brust-org-mode-vterm-sage-eval nil
-  (interactive)
-  (brust-vterm--ensure-process-alive "--sage" "conda activate sage && sage\n")
-  (brust-org-mode-vterm--eval-region-header-or-block)
-  (with-current-buffer (process-buffer vterm--process)
-    (vterm-send-return)))
+;; (defun brust-org-mode-vterm-sage-eval nil
+;; (interactive)
+;; (brust-vterm--ensure-process-alive "--sage" "conda activate sage && sage\n")
+;; (brust-org-mode-vterm--eval-region-header-or-block)
+;; (with-current-buffer (process-buffer vterm--process)
+;; (vterm-send-return)))
 #+end_src
 ** Eval elisp blocks
 
@@ -4733,7 +4733,7 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 ;; carries it: /usr first, in case Fedora ever ships those files, then the conda
 ;; `sage' env, which is where they are today.
 (defconst brust-singular-installs
-  '("/usr" "/home/laury/miniforge3/envs/sage")
+  '("/usr") ; "/home/laury/miniforge3/envs/sage" — env deleted 2026-10-24
   "Install prefixes to look for the Singular Emacs interface under, best first.")
 
 (defvar brust-singular-install
@@ -5131,38 +5131,38 @@ Uncomment =(python +conda)= in [[file:init.el][init.el]].
 =ob-sagemath= needs this mode.
 
 #+begin_src elisp :tangle no
-(package! sage-shell-mode)
+;; (package! sage-shell-mode)
 #+end_src
 
 #+begin_src elisp :tangle no
-(use-package! sage-shell-mode
-  :defer t
-  :custom ((sage-shell:use-simple-prompt t)
-           (sage-shell:use-prompt-toolkit nil)
-           (sage-shell:set-ipython-version-on-startup nil)
-           (sage-shell:check-ipython-version-on-startup nil)
-           (sage-shell:sage-root nil)
-           (sage-shell:sage-executable "/home/laury/miniforge3/envs/sage/bin/sage"))
-  :hook (;;(sage-shell-mode . malb/sage-shell-company-completion)
+;; (use-package! sage-shell-mode
+;; :defer t
+;; :custom ((sage-shell:use-simple-prompt t)
+;; (sage-shell:use-prompt-toolkit nil)
+;; (sage-shell:set-ipython-version-on-startup nil)
+;; (sage-shell:check-ipython-version-on-startup nil)
+;; (sage-shell:sage-root nil)
+;; (sage-shell:sage-executable "/home/laury/miniforge3/envs/sage/bin/sage"))
+;; :hook (;;(sage-shell-mode . malb/sage-shell-company-completion)
          ;; Turn on eldoc-mode in Sage terminal and in Sage source files
-         (sage-shell:sage-mode-hook . eldoc-mode)
-         (sage-shell-mode-hook . eldoc-mode)
-         (sage-shell-after-prompt . sage-shell-view-mode))
-  :bind (:map sage-shell-mode-map
-              ("C-<up>" . comint-previous-matching-input-from-input)
-              ("C-<down>" . comint-next-matching-input-from-input)
-              ("M-p" . comint-previous-matching-input-from-input)
-              ("M-n" . comint-next-matching-input-from-input))
-  :config
+;; (sage-shell:sage-mode-hook . eldoc-mode)
+;; (sage-shell-mode-hook . eldoc-mode)
+;; (sage-shell-after-prompt . sage-shell-view-mode))
+;; :bind (:map sage-shell-mode-map
+;; ("C-<up>" . comint-previous-matching-input-from-input)
+;; ("C-<down>" . comint-next-matching-input-from-input)
+;; ("M-p" . comint-previous-matching-input-from-input)
+;; ("M-n" . comint-next-matching-input-from-input))
+;; :config
   ;; Run SageMath by M-x run-sage instead of M-x sage-shell:run-sage
-  (sage-shell:define-alias)
-  (setq sage-shell-view-default-commands 'plots
-        sage-shell-view-scale 1.5
-        sage-shell-view-default-resolution 180
-        sage-shell:input-history-cache-file (concat user-emacs-directory "sage_shell_input_history")
+;; (sage-shell:define-alias)
+;; (setq sage-shell-view-default-commands 'plots
+;; sage-shell-view-scale 1.5
+;; sage-shell-view-default-resolution 180
+;; sage-shell:input-history-cache-file (concat user-emacs-directory "sage_shell_input_history")
         ;; sage-shell:sage-executable malb/sage-executable
         ;; ac-sage-show-quick-help t
-        ))
+;; ))
 #+end_src
 
 *** COMMENT Conda
