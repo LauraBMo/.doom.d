@@ -4542,9 +4542,10 @@ It can generate documentation and tests for Julia code using the deepseek-coder 
 
 Parked 2026-10-16: every =#+begin_src= in this section is now
 =:tangle no= until ollama-buddy is either adopted or dropped.  The =package!= declaration
-further down stays live on purpose, so `doom sync` does not uninstall the package while you
-decide.  Parking also removes a startup cost: the =use-package!= was loading the package —
-and `org' with it — at every startup, since `:bind' alone does not imply `:defer'.
+further down is parked too (2026-11-05: COMMENT heading, =:tangle no=): nothing used the
+package, so =doom sync= no longer builds it, and =doom sync --gc= would purge its repo.
+Parking also removes a startup cost: the =use-package!= was loading the package — and
+`org' with it — at every startup, since `:bind' alone does not imply `:defer'.
 
 ***** Ollama-Buddy-julia
 ****** COMMENT Get context function (for advenced use)
@@ -4666,8 +4667,10 @@ EXPLANATION STANDARDS:
   :group 'brust-ollama-buddy-julia)
 #+end_src
 
-***** Ollama-Buddy
-#+begin_src elisp :tangle packages.el
+***** COMMENT Ollama-Buddy
+#+begin_src elisp :tangle no
+;; Parked with the rest of this section.  To install it again, drop the COMMENT
+;; keyword from the heading and set this block back to `:tangle packages.el'.
 (package! ollama-buddy
   :recipe (:host github :repo "captainflasmr/ollama-buddy"))
 #+end_src
