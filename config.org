@@ -67,7 +67,6 @@ good ten seconds to do by hand.
   - [[#templates][Templates]]
   - [[#pretty-headlines][Pretty headlines]]
   - [[#eval-src-code-blocks-in-vterm][Eval src code blocks in vterm]]
-  - [[#eval-elisp-blocks][Eval elisp blocks]]
 - [[#latex-mode][LaTeX mode]]
   - [[#auctex][AUCTeX]]
   - [[#reftex][RefTeX]]
@@ -2011,110 +2010,6 @@ This is needed in =config.el=.
 #+BEGIN_SRC elisp
 (add-hook 'text-mode-hook #'dubcaps-mode)
 #+END_SRC
-** Eval elips blocks in org mode
-
-#+begin_src elisp
-;; The following code is inspirated by
-;; http://endlessparentheses.com/init-org-Without-org-mode.html
-(defvar endless/init.org-message-depth 5
-  "What depth of init.org headers to message at startup.")
-
-;; I copy it here to avoid loading org-babel ;)
-(defvar brust-endless/org-babel-src-block-regexp
-  (concat
-   ;; (1) indentation                 (2) lang
-   "^\\([ \t]*\\)#\\+begin_src[ \t]+\\([^ \f\t\n\r\v]+\\)[ \t]*"
-   ;; (3) switches
-   "\\([^\":\n]*\"[^\"\n*]*\"[^\":\n]*\\|[^\":\n]*\\)"
-   ;; (4) header arguments
-   "\\([^\n]*\\)\n"
-   ;; (5) body
-   "\\([^\000]*?\n\\)??[ \t]*#\\+end_src")
-  "Regexp used to identify code blocks.")
-
-(defvar brust-endless/org-eblocks-lang
-  '("elisp"
-    "emacs-lisp")
-  "List of strings for Elisp language")
-
-(defun brust-endless/org-eval-eblocks (µcode &optional µinit µfile-p µheader-depth μfun)
-  "Eval the SRC blocks of elisp code in µcode which is the name of a file or a string where are the blocks.
-µfile-p has to be t if µcode is a file and nil otherwise.
-When µcode is a file, if µinit is nil eval whole file, if it is a string, eval just that header and µheader-depth has to be its depth (nil means 1).
-Subtrees under a COMMENTed header are not evaluated."
-  (or µheader-depth (setq µheader-depth 1))
-  (with-temp-buffer
-    (insert
-     (if µfile-p
-         (brust-endless/org-eval-eblocks-get-code µcode µinit µfile-p µheader-depth)
-       µcode))
-    (brust-endless/org-eval-eblocks-delete-commented-subtrees)
-    (goto-char (point-min))
-    (cl-flet ((funeval (or μfun 'eval-region)))
-      (let (pheader neblock)
-        (while (not (eobp))
-          (cond
-           ((looking-at "^\\(\\*+\\) \\(.*\\)$")
-            (setq pheader (match-string 2)
-                  neblock 1)
-            (message "%s" (match-string 0)))
-           ((looking-at brust-endless/org-babel-src-block-regexp)
-            ;; (when (memq (match-string 2) brust-endless/org-eblocks-lang)
-            (funeval (match-beginning 5) (match-end 5))
-            (message "%s :: %d" pheader neblock)
-            (setq neblock (1+ neblock))
-            ;; (goto-char (match-end 5))
-            ))
-          (forward-line +1))))
-    (message "=========== ================================== ===========")
-    (message "=========== !! Be happy, everything is load !! ===========")
-    (message "=========== ================================== ===========")))
-
-
-(defun brust-eval-track-time (beg end)
-  (let ((sec (car (benchmark-run (eval-region beg end)))))
-    (message "(sec: %.3f)" sec)))
-
-(defun brust-endless/org-eval-eblocks-delete-commented-subtrees nil
-  (interactive)
-  (goto-char (point-min))
-  (let ((case-fold-search nil)
-        beg end
-        hdepth)
-    (while (re-search-forward "^\\(\\*+\\) COMMENT .*$" nil t)
-      (setq beg (match-beginning 0)
-            hdepth (- (match-end 1) (match-beginning 1))
-            end (if (re-search-forward (format "^\\*\\{1,%d\\} " hdepth) nil t)
-                    (match-beginning 0)
-                  (point-max)))
-      (delete-region beg end)
-      (goto-char beg))))
-
-(defun brust-endless/org-eval-eblocks-get-code (µcode &optional µinit µfile-p µheader-depth)
-  (with-temp-buffer
-    (insert-file-contents µcode)
-    (if (not µinit) (buffer-string)
-      (goto-char (point-min))
-      (let ((beg
-             (if (re-search-forward
-                  (format (concat
-                           "^\\*\\{%d\\}"
-                           "\\( +\\| +COMMENT +\\)"
-                           "\\(\\|TODO \\|DONE \\|CANCELED \\|DOING \\)%s")
-                          µheader-depth µinit)
-                  nil t)
-                 (match-beginning 0)
-               (user-error "Header not found")))
-            (end
-             (if (re-search-forward (format "^\\*\\{1,%d\\} " µheader-depth) nil t)
-                 (match-beginning 0)
-               (point-max))))
-        (buffer-substring-no-properties beg end)))))
-
-;; (when (< 24 emacs-major-version)
-;;   (brust-endless/org-eval-eblocks "~/.config/doom/MyConfig.org" "init.el" t))
-
-#+end_src
 ** Evil inset --> normal --> insert
 Function to advice =TeX-insert-dollar=. While typing, save undo ring and more before inserting a math formula.
 
@@ -3655,7 +3550,7 @@ and execute the src blocs of code in that process.
   (save-excursion
     (goto-char (point-min))
     (while (not (eobp))
-      (when (looking-at brust-endless/org-babel-src-block-regexp)
+      (when (looking-at org-babel-src-block-regexp)
         (brust-vterm--eval-buffer-substring (match-beginning 5) (match-end 5) 1))
       (forward-line +1))
     (widen)))
@@ -3698,16 +3593,6 @@ and execute the src blocs of code in that process.
 ;; (with-current-buffer (process-buffer vterm--process)
 ;; (vterm-send-return)))
 #+end_src
-** Eval elisp blocks
-
-#+begin_src elisp
-(defun brust-endless/org-eval-current-header nil
-  (interactive)
-  (brust-endless/org-eval-eblocks
-   (and (org-copy-subtree)
-        (pop kill-ring))))
-#+end_src
-
 ** COMMENT Org Ref
 #+begin_src elisp :tangle no
 (use-package! org-ref
@@ -4208,20 +4093,24 @@ mkdir Maildir
 (use-package! mu4e
   :commands (mu4e)
   :config
+  ;; The loader these calls used (`brust-endless/org-eval-eblocks', which evaluated one
+  ;; heading of an org file at runtime) was removed on 2026-11-05.  To revive this
+  ;; chapter, give brusts-mu4e-config.org per-chapter :tangle targets and load them
+  ;; the way the LaTeX chapter does (`brust-latex-load').  The headings, in load order:
   ;; The setq's
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Basic" t)
+  ;; (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Basic" t)
 
   ;; My contexts
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Contexts" t)
+  ;; (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Contexts" t)
 
   ;; Actions
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Actions" t)
+  ;; (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Actions" t)
 
   ;; My Main menu
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Main Menu" t)
+  ;; (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Main Menu" t)
 
   ;; Marking emails for new actions
-  (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Marks" t)
+  ;; (brust-endless/org-eval-eblocks "~/.config/doom/local/lisp/brusts-mu4e-config.org" "Marks" t)
   (map! (:map mu4e-headers-mode-map
               "g" #'mu4e-headers-mark-for-tag
               "A" #'mu4e-headers-mark-for-moveUAB)
@@ -6951,7 +6840,9 @@ Take fancy screenshots of my code [[https://github.com/tecosaur/screenshot][scre
 :header-args: :tangle no
 :END:
 
-Load each with =brust-endless/org-eval-current-header=
+Load one on demand with =C-c C-v s= (=org-babel-execute-subtree=) on its heading: it
+evaluates every block of the subtree, =:tangle no= included, without asking
+(=org-confirm-babel-evaluate= is nil here).
 
 ** Maxima
 *** Load-path
