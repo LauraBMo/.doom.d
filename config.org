@@ -2124,8 +2124,8 @@ call without the definition — the same mechanism as the Ledger chapter.
 
   With prefix P, don't widen, just narrow even if buffer
   is already narrowed."
+  (declare (interactive-only t))
   (interactive "P")
-  (declare (interactive-only))
   (cond ((and (buffer-narrowed-p)
               (not args))
          (widen)
