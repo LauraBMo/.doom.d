@@ -3975,13 +3975,8 @@ with =:tangle no= and then dropped on 2026-09-15; CONFIG-NOTES keeps what it tau
   ;; --- helpers for the commands lsp-mode cannot render ----------------------
 
   (defun brust-latex-lsp--doc-id ()
-    "A TextDocumentIdentifier for the current buffer."
-    (vector (list :uri (lsp--path-to-uri buffer-file-name))))
-
-  (defun brust-latex-lsp--position ()
-    "The cursor as an LSP Position (both fields are 0-based)."
-    (list :line (1- (line-number-at-pos))
-          :character (1- (current-column))))
+    "The current buffer's TextDocumentIdentifier, as an executeCommand argument list."
+    (vector (lsp--text-document-identifier)))
 
   (defun brust-latex-lsp-clean-auxiliary ()
     "texlab.cleanAuxiliary: `latexmk -c' in the project's aux directory."
@@ -4000,10 +3995,12 @@ with =:tangle no= and then dropped on 2026-09-15; CONFIG-NOTES keeps what it tau
     "texlab.findEnvironments: jump to an enclosing environment.
 texlab returns the list and leaves the picker to the client. Innermost first."
     (interactive)
+    ;; lsp-mode's own helpers build the position and turn the answer back into a
+    ;; point: an LSP character is 0-based and counted in UTF-16 units, which
+    ;; neither `current-column' (tabs, wide chars) nor `forward-char' is.
     (let ((envs (lsp-send-execute-command
                  "texlab.findEnvironments"
-                 (vector (list :textDocument (list :uri (lsp--path-to-uri buffer-file-name))
-                               :position (brust-latex-lsp--position))))))
+                 (vector (lsp--text-document-position-params)))))
       (if (null envs)
           (message "texlab: no enclosing environment at point")
         (let* ((alist (mapcar (lambda (e)
@@ -4011,11 +4008,8 @@ texlab returns the list and leaves the picker to the client. Innermost first."
                               (reverse envs)))
                (range (plist-get (cdr (assoc (completing-read "Go to environment: " alist nil t)
                                              alist))
-                                 :fullRange))
-               (start (plist-get range :start)))
-          (goto-char (point-min))
-          (forward-line (plist-get start :line))
-          (forward-char (plist-get start :character))))))
+                                 :fullRange)))
+          (goto-char (lsp--position-to-point (plist-get range :start)))))))
 
   (defun brust-latex-lsp-dependency-graph ()
     "texlab.showDependencyGraph: render the project graph with Graphviz.
