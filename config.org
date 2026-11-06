@@ -3875,9 +3875,7 @@ Add interactive TOC and references manager at .tex files.
        "<M-left>"  #'bratex-cycle-bracket-reverse
        (:localleader
         "5" #'latex-replace-in-math
-        "%" #'latex-replace-regexp-in-math
         "0" #'brust-cycle-texmath
-        "W" #'brust-wc-save-words
         "r" #'reftex-reference
         ;; "t" #'reftex-toc
         "b" #'citar-insert-citation
@@ -5053,7 +5051,6 @@ the extra bindings are conveniences. Uses =ghostel= as the terminal backend.
          :desc "Continue session"     "c" #'claude-code-ide-continue
          :desc "Stop session"         "q" #'claude-code-ide-stop
          :desc "Send prompt"          "p" #'claude-code-ide-send-prompt
-         :desc "Send region/buffer"   "s" #'claude-code-ide-send-region
          :desc "Toggle Claude window" "t" #'claude-code-ide-toggle
          ))
   :config
@@ -5327,7 +5324,6 @@ insert-state =<escape>= itself, so the old manual binding is gone.
              "S"   #'brust-singular-add-std
              "SPC" #'brust-singular-eval-region-or-line
              ";" #'comment-region
-             "b" #'brust-singular-eval-buffer
              "s" #'brust-singular-fixed-region-set-region
              "f" #'brust-singular-fixed-region-eval
              "e" #'brust-singular-eval-proc))
