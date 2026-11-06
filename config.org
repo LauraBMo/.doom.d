@@ -4383,9 +4383,11 @@ Bad
                :desc "Call \\@edit"        "e" #'julia-repl-edit
                :desc "Send buffer"         "b" #'julia-repl-send-buffer
                :desc "Methods symbol"      "m" #'julia-repl-list-methods))
+        ;; `vterm-clear', not `comint-clear-buffer': the comint command is declared
+        ;; for comint-mode only and deletes buffer text behind libvterm's back.
         (:map vterm-mode-map
          :prefix "C-c"
-         :desc "Clear buffer" "d" #'comint-clear-buffer)))
+         :desc "Clear buffer" "d" #'vterm-clear)))
 #+end_src
 
 *** COMMENT eglot-jl
