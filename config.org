@@ -5191,8 +5191,12 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 
 (add-hook 'singular-interactive-mode-hook #'brust-singular-intetractive-mode)
 
-(defadvice singular-send-or-copy-input (before finish-line activate)
+(defun brust-singular--finish-line-a (&rest _)
+  "Finish the input line before `singular-send-or-copy-input' sends it."
   (brust-singular-finish-line-interaction-mode))
+
+;; Fine before singular.el loads: a later `defun' keeps the advice.
+(advice-add 'singular-send-or-copy-input :before #'brust-singular--finish-line-a)
 
 #+END_SRC
 
@@ -5860,12 +5864,15 @@ https://with-emacs.com/posts/ui-hacks/show-matching-lines-when-parentheses-go-of
                                 (window-start) msg ))))))
          (blink-matching-open))))))
 
-(defadvice show-paren--off-screen+ (around evil activate)
-  "Match parentheses in Normal state."
+(defun brust--show-paren-off-screen-evil-a (orig-fun &rest args)
+  "Around `show-paren--off-screen+': match parentheses in Normal state.
+The same correction evil applies to `show-paren-function': in a state where the
+paren *at* point does not count, look for the nearest one within
+`evil-show-paren-range' and run ORIG-FUN from there."
   (if (if (memq 'not evil-highlight-closing-paren-at-point-states)
           (memq evil-state evil-highlight-closing-paren-at-point-states)
         (not (memq evil-state evil-highlight-closing-paren-at-point-states)))
-      ad-do-it
+      (apply orig-fun args)
     (let ((pos (point)) syntax narrow)
       (setq pos
             (catch 'end
@@ -5886,7 +5893,7 @@ https://with-emacs.com/posts/ui-hacks/show-matching-lines-when-parentheses-go-of
             (save-restriction
               (when narrow
                 (narrow-to-region narrow (point-max)))
-              ad-do-it))
+              (apply orig-fun args)))
         ;; prevent the preceding pair from being highlighted
         (dolist (ov '(show-paren--overlay
                       show-paren--overlay-1
@@ -5894,6 +5901,8 @@ https://with-emacs.com/posts/ui-hacks/show-matching-lines-when-parentheses-go-of
                       show-paren-overlay-1))
           (let ((ov (and (boundp ov) (symbol-value ov))))
             (when (overlayp ov) (delete-overlay ov))))))))
+
+(advice-add 'show-paren--off-screen+ :around #'brust--show-paren-off-screen-evil-a)
 
 (defun display-line-overlay+ (pos str &optional face)
   "Display line at POS as STR with FACE.
