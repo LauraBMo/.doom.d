@@ -3427,7 +3427,9 @@ these two at load time.  The copy stays here, parked, so the section still reads
 (defun brust-org< nil
   "Self insert command or expand org-insert-structure-template"
   (interactive)
-  (if (or (region-active-p) (looking-back "^"))
+  ;; `bolp', not `(looking-back "^")': same answer at every position, and no backward
+  ;; search -- unlimited, that one scanned to the start of the buffer on each `<'.
+  (if (or (region-active-p) (bolp))
       (progn
         (call-interactively 'org-insert-structure-template)
         (insert "\n")
