@@ -3196,7 +3196,7 @@ from the browser instead of from Emacs.
 # #+OPTIONS: toc:nil
 #+begin_src elisp
 (after! org
-  (setq org-latex-listings 'minted
+  (setq org-latex-src-block-backend 'minted ; was `org-latex-listings', obsolete since Org 9.6
         org-latex-packages-alist '(("" "minted"))
         org-latex-minted-langs '((ess-julia "julia")
                                  (julia-vterm "julia"))
