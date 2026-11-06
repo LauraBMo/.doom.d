@@ -268,7 +268,7 @@ is computed once, when its root is defined; it does not follow a later change of
  user-mail-address "laurea987@gmail.com"
  ;; Deliberate: this re-homes every package's cache into DOOMDIR/local/, which the
  ;; .gitignore entries for recentf/session/tramp already account for.
- user-emacs-directory "~/.config/doom/local/"
+ user-emacs-directory (file-name-concat doom-user-dir "local/")
 
  ;; Scratch buffer
  initial-scratch-message ";; ╔═╗┌─┐┬─┐┌─┐┌┬┐┌─┐┬ ┬\n;; ╚═╗│  ├┬┘├─┤ │ │  ├─┤\n;; ╚═╝└─┘┴└─┴ ┴ ┴ └─┘┴ ┴\n"
@@ -5760,7 +5760,7 @@ Make it compatible with =org-mode=
 ;; `recentf-save-list' on `kill-emacs-hook' and nowhere else), so a crash loses
 ;; every file opened since the last clean exit. Save on each visit instead.
 (after! recentf
-  (setq recentf-save-file "~/.config/doom/local/recentf")
+  (setq recentf-save-file (file-name-concat doom-user-dir "local/recentf"))
 
   (defvar +recentf-last-saved nil
     "`recentf-list' as last written to disk, to skip redundant writes.")
@@ -6609,7 +6609,7 @@ Show the rainbow progres line.
   :config
   (setq nyan-minimum-window-width 90
         ;;nyan-cat-face-number 3
-        nyan-outerspace-image "~/.config/doom/local/outerspace.xpm"
+        nyan-outerspace-image (file-name-concat doom-user-dir "local/outerspace.xpm")
         nyan-wavy-trail nil
         nyan-animate-nyancat nil
         ;; nyan-animation-frame-interval 0.2
