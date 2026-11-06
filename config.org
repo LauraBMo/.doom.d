@@ -4300,31 +4300,25 @@ Bad
 #+end_src
 *** LSP mode
 
-Run =doom build= to make it work, install local version of =LanguageServer.jl=.
-It stopped working. Install both =LanguageServer= and =SymbolServer= master branch with =add LanguageServer#master= in =.emacs.d/.local/...= in =lsp-julia-package-dir=.
+lsp-julia runs LanguageServer.jl from the Julia environment it ships, =lsp-julia-package-dir=
+(=…/straight/build-30.2/lsp-julia/languageserver=); nothing has to be installed by hand.
+Measured 2026-11-05: that Manifest pins LanguageServer 4.5.1, SymbolServer 7.4.0, StaticLint
+8.2.2 and CSTParser 3.5.1, resolved with julia 1.12.7 -- which is why =lsp-julia-command= is
+the pinned 1.12.7 binary, =brust-local-julia-lsp-bin= (see "Local machine").
 
-#+begin_src bash :tangle no
-cd ~/.config/emacs/.local/straight/repos/lsp-julia/languageserver/
-#+end_src
+Leave that environment alone.  Its files are symlinks into straight's checkout of lsp-julia,
+so a =Pkg.add= there rewrites a tracked file of that repo, and a dirty package repo makes
+=doom sync -u= abort.  To run another LanguageServer, instantiate it in an environment of
+your own and point =lsp-julia-package-dir= at that.
 
-#+begin_src julia :results output :tangle no
-import Pkg
-# Pkg.add(name="LanguageServer", rev="master")
-Pkg.activate(expanduser("~/.config/emacs/.local/straight/repos/lsp-julia/languageserver/"))
-# Pkg.activate("~/.config/emacs/.local/straight/build-29.4.50/lsp-julia/languageserver")
-Pkg.add(name="LanguageServer", rev="main")
-Pkg.add(name="SymbolServer", rev="master")
+Health check, the same one Doom's julia doctor runs
+([[file:~/.config/emacs/sources/doom+/modules/lang/julia/doctor.el][doctor.el]]): =C-c C-c= on the block returns =0= when both packages load
+(it did on 2026-11-05, in 1.7 s).  It reads the live variables, so it stays right when the
+build directory or the pinned julia changes.
 
-## Compile image (for faster start up)
-# Pkg.add("PackageCompiler")
-# using PackageCompiler
-# create_sysimage(:LanguageServer, sysimage_path="/path/to/languageserver.so")
-#+end_src
-
-This command should give no error: (from [[file:~/.config/emacs/modules/lang/julia/doctor.el][Julia module's doctor]])
-
-#+begin_src bash :tangle no :results output
-julia --project=/home/laury/.config/emacs/.local/straight/repos/lsp-julia/languageserver --startup-file=no --history-file=no -e "using LanguageServer, SymbolServer"
+#+begin_src elisp :tangle no :results value
+(apply #'call-process lsp-julia-command nil "*julia-ls-check*" nil
+       (append lsp-julia-flags '("-e" "using LanguageServer, SymbolServer")))
 #+end_src
 
 #+begin_src elisp
