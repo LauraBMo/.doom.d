@@ -2269,11 +2269,11 @@ Then, in `origin-buffer' we can use such a process to execute code in terminal v
 (defun brust-vterm--input-bounds nil
   (save-excursion
     (move-beginning-of-line 1)
-    (search-forward "> " (point-at-eol) t)
+    (search-forward "> " (line-end-position) t)
     ;; (message "  Input bounds are %i %i"
-    ;;          (car (cons (point) (point-at-eol)))
-    ;;          (cdr (cons (point) (point-at-eol))))
-    (cons (point) (point-at-eol))))
+    ;;          (car (cons (point) (line-end-position)))
+    ;;          (cdr (cons (point) (line-end-position))))
+    (cons (point) (line-end-position))))
 
 (defun brust-vterm--input-string nil
   (let* ((-bounds (brust-vterm--input-bounds))
@@ -4368,7 +4368,7 @@ build directory or the pinned julia changes.
 #+begin_src elisp
 (defun brust-julia--add-function (-fun)
   ;; (move-end-of-line 1)
-  ;; (dotimes (i (point-at-eol) (point)) (term-send-right))
+  ;; (dotimes (i (line-end-position) (point)) (term-send-right))
   (let ((input (brust-vterm--input-string)))
     (brust-vterm-input-delete)
     (julia-repl--send-string (concat -fun "(" input ")"))))
@@ -5394,10 +5394,10 @@ insert-state =<escape>= itself, so the old manual binding is gone.
                       `(,(region-beginning) . ,(region-end))
                     (save-excursion
                       (move-beginning-of-line 1)
-                      (search-forward "> " (point-at-eol) t)
+                      (search-forward "> " (line-end-position) t)
                       `(,(point) . ,(progn
                                       (move-end-of-line 1)
-                                      (search-backward ";" (point-at-bol) t)
+                                      (search-backward ";" (line-beginning-position) t)
                                       (point))))))
          (-str (buffer-substring-no-properties (car -bounds) (cdr -bounds))))
     (goto-char (car -bounds))
@@ -5413,12 +5413,12 @@ insert-state =<escape>= itself, so the old manual binding is gone.
   (interactive)
   (if (or (bolp) (eobp)) (insert "\n")
     (move-end-of-line 1)
-    (when (search-backward "//" (point-at-bol) t)
+    (when (search-backward "//" (line-beginning-position) t)
       (skip-chars-backward "[:space:]"))
     (let ((-main-line (s-trim-right
-                       (buffer-substring-no-properties (point-at-bol) (point))))
-          (-comment-line (buffer-substring-no-properties (point) (point-at-eol))))
-      (delete-region (point-at-bol) (point-at-eol))
+                       (buffer-substring-no-properties (line-beginning-position) (point))))
+          (-comment-line (buffer-substring-no-properties (point) (line-end-position))))
+      (delete-region (line-beginning-position) (line-end-position))
       (if (or (< (length -main-line) 1))
           (insert (concat -comment-line "\n"))
         (insert
@@ -5435,7 +5435,7 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 
 (defun brust-singular-finish-line-interaction-mode nil
   (interactive)
-  (narrow-to-region (point-at-bol) (point-at-eol))
+  (narrow-to-region (line-beginning-position) (line-end-position))
   (move-end-of-line 1)
   (delete-horizontal-space)
   (unless (string= (string (char-before (point))) ";")
@@ -5459,7 +5459,7 @@ insert-state =<escape>= itself, so the old manual binding is gone.
             (point)))
          (str (buffer-substring-no-properties beg end)))
     (if (string= str "")
-        (indent-region (point-at-bol) (point-at-eol))
+        (indent-region (line-beginning-position) (line-end-position))
       ;; (call-interactively 'indent-region)
       (if singular-commands-alist
           (singular-completion-do str beg end singular-commands-alist)
@@ -6479,7 +6479,7 @@ Mainly from [[https://www.reddit.com/r/emacs/comments/8x4xtt/tip_how_i_use_ledge
   (interactive)
   (let ((-entry
          (split-string
-          (buffer-substring-no-properties (point-at-bol) (point-at-eol))
+          (buffer-substring-no-properties (line-beginning-position) (line-end-position))
           "\,")))
     (switch-to-buffer "ledger-2021.dat")
     (brust-ledger-add-transaction
