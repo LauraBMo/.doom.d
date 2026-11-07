@@ -675,7 +675,7 @@ Search, insert, call... =.bib= keys, entries, pdfs...
 
 (after! (embark citar)
   ;; tell embark about the keymap
-  (add-to-list 'embark-become-keymaps #'citar-embark-become-map))
+  (add-to-list 'embark-become-keymaps 'citar-embark-become-map)) ; a keymap variable
 #+end_src
 
 *** BibTeX
@@ -2420,7 +2420,7 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
 (after! org
   (setq
    ;; org-edit-src-auto-save-idle-delay 20
-   org-src-window-setup #'current-window
+   org-src-window-setup 'current-window
    org-cycle-global-at-bob t
    org-return-follows-link t
    org-hide-leading-stars nil
