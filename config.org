@@ -2238,12 +2238,11 @@ Functions used in Org-mode to execute code from src-blocs in a vterm process.
   (save-excursion (vterm-other-window proc-buffer)))
 
 (defun brust-vterm--link (proc-buffer origin-buffer)
-  "Copies the value of the local variable `vterm--process' from buffer `proc-buffer' to buffer `origin-buffer'.
-Then, in `origin-buffer' we can use such a process to execute code in terminal via `brust-vterm--eval-string' or any `brust-vterm--eval-*'."
-  (save-excursion
-    (set-buffer proc-buffer)
-    (let ((proc vterm--process))
-      (set-buffer origin-buffer)
+  "Copies the local variable `vterm--process' of `proc-buffer' to `origin-buffer'.
+Then, in `origin-buffer' we can use such a process to execute code in terminal
+via `brust-vterm--eval-string' or any `brust-vterm--eval-*'."
+  (let ((proc (buffer-local-value 'vterm--process proc-buffer)))
+    (with-current-buffer origin-buffer
       (setq-local vterm--process proc))))
 
 (defun brust-vterm--launch-and-link (suffix)
