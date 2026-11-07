@@ -5136,12 +5136,11 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 ** Singular
 *** Config
 #+BEGIN_SRC elisp
-;; The Emacs interface is not in Fedora's Singular package at all (4.4.1p5 ships
-;; 3237 files under /usr/share/singular and not one of them .el), so the plain
-;; "/usr/share/singular/emacs/" this used to point at is a path that cannot
-;; exist here.  Resolve the interface from the first install prefix that really
-;; carries it: /usr first, in case Fedora ever ships those files, then the conda
-;; `sage' env, which is where they are today.
+;; The Emacs interface is its own Fedora package, `Singular-emacs' (4.4.1p5): it
+;; installs /usr/share/singular/emacs/ -- singular.el and the four *-cmpl.el --
+;; while the main `Singular' package carries none of it.  Resolve the interface
+;; from the first install prefix that really carries it, so that without the
+;; package every Singular hook stays inert instead of signalling.
 (defconst brust-singular-installs
   '("/usr") ; "/home/laury/miniforge3/envs/sage" — env deleted 2026-10-24
   "Install prefixes to look for the Singular Emacs interface under, best first.")
