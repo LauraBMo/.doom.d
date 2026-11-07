@@ -1771,12 +1771,13 @@ Each entry is the buffer's own command.  `q' or `C-g' returns to raw elfeed."
   (cl-loop repeat args do
            (if (and (fboundp 'texmathp)
                     (my-texmathp))
-               (unless (and (ignore-errors (close-quoted-open-paren-right))
-                            (if (my-texmathp) t (delete-char -2) nil))
-                 (unless (and (ignore-errors (close-quoted-open-paren-left))
-                              (if (my-texmathp) t (delete-char 2) nil))))
-             (unless (ignore-errors (close-quoted-open-paren-right))
-               (unless (ignore-errors (close-quoted-open-paren-left)))))))
+               ;; Right first; only if that fails (or leaves math), try left.
+               (or (and (ignore-errors (close-quoted-open-paren-right))
+                        (if (my-texmathp) t (delete-char -2) nil))
+                   (and (ignore-errors (close-quoted-open-paren-left))
+                        (if (my-texmathp) t (delete-char 2) nil)))
+             (or (ignore-errors (close-quoted-open-paren-right))
+                 (ignore-errors (close-quoted-open-paren-left))))))
 
 (defun close-quoted-open-paren-right-or-left-end-of-line (&optional args)
   (interactive "P")
