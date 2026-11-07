@@ -3657,16 +3657,11 @@ and execute the src blocs of code in that process.
   (org-babel-tangle-file
    (expand-file-name "local/lisp/brusts-latex-config.org" doom-user-dir)))
 
-(defun brust-latex-tangle-on-save-h ()
-  "Keep the tangled LaTeX chapters current when their org source is saved."
-  (when (and buffer-file-name
-             (string-equal (file-truename buffer-file-name)
-                           (file-truename (expand-file-name
-                                           "local/lisp/brusts-latex-config.org"
-                                           doom-user-dir))))
-    (brust-latex-tangle-h)))
-
-(add-hook 'after-save-hook #'brust-latex-tangle-on-save-h)
+;; No save hook: `brust-latex-load' below re-tangles whenever the org source is newer
+;; than its .el, so an edit is picked up at the next LaTeX load or `doom/reload' -- and a
+;; running session never re-read the chapters on save anyway.  A global
+;; `after-save-hook' that ran two `file-truename' calls on every save of every file, to
+;; spot this one, was dropped on 2026-11-07.
 
 (defun brust-latex-load (feature)
   "Load the LaTeX chapter FEATURE, tangling the org source first if it is out of date.
