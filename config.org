@@ -829,7 +829,6 @@ METADATA is a alist of metadata for the paper."
   :config
   (setq scihub-download-directory (file-name-concat brust-local-bib-dir "pdf/")
         scihub-open-after-download t
-        scihub-fetch-domain 'scihub-fetch-domains-lovescihub
         scihub-homepage "https://sci-hub.se"))
 
 (map! :after citar :map citar-map
