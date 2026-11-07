@@ -2017,7 +2017,7 @@ This is needed in =config.el=.
 Function to advice =TeX-insert-dollar=. While typing, save undo ring and more before inserting a math formula.
 
 #+begin_src elisp
-(defun brust-evil-insert--to-normal-to-insert-state (&optional ARG)
+(defun brust-evil-insert--to-normal-to-insert-state (&optional _ARG)
   (evil-normal-state)
   (evil-insert-state)
   (forward-char 1))
@@ -2182,7 +2182,7 @@ The regexp is `-regexp`, searched between `beg` and  `end`"
       (while (re-search-forward -regexp end t)
         (add-text-properties (1- (match-beginning 0)) (match-end 0) '(cursor-intangible t rear-nonsticky nil))))))
 
-(defun brust-math-software-intangify-cursor-on-prompt (beg end length)
+(defun brust-math-software-intangify-cursor-on-prompt (beg end _length)
   "Set cursor-intangible in math software buffers prompts"
   (let ((-prompt (cdr (assoc (buffer-name) brust-math-software-buffers-prompts))))
     (when -prompt
@@ -2291,8 +2291,8 @@ Then, in `origin-buffer' we can use such a process to execute code in terminal v
   (interactive)
   (let* ((-bounds (brust-vterm--input-bounds))
          (N (- (cdr -bounds) (car -bounds))))
-    (dotimes (i N) (term-send-left))
-    (dotimes (i N) (term-send-del))))
+    (dotimes (_ N) (term-send-left))
+    (dotimes (_ N) (term-send-del))))
 #+end_src
 
 ** COMMENT Word count
@@ -3068,7 +3068,8 @@ and no prose is invented: this files the skeleton, the writing is yours."
       (ignore-errors (org-roam-db-clear-file old))
       (ignore-errors (org-roam-db-update-file new)))
     (org-id-add-location id new)
-    (let ((buf (find-file-noselect new))) (message "Accepted %S; the prose is yours." title))))
+    (find-file-noselect new)
+    (message "Accepted %S; the prose is yours." title)))
 
 (defun my/notes--manuscript-headings ()
   (with-current-buffer (find-file-noselect my/notes-manuscript-file)
@@ -5235,7 +5236,7 @@ insert-state =<escape>= itself, so the old manual binding is gone.
 
 (defvar brust-singular-fixed-region-poss nil "Cons of positions delimiting the fixed region")
 
-(defun brust-singular-fixed-region-set-region (args)
+(defun brust-singular-fixed-region-set-region (_args)
   (interactive "P")
   (unless (use-region-p) (user-error "Region has to be activate"))
   (let ((beg (region-beginning))
@@ -5843,7 +5844,7 @@ https://with-emacs.com/posts/ui-hacks/show-matching-lines-when-parentheses-go-of
   (advice-add
    #'show-paren-function
    :after
-   (defun show-paren--off-screen+ (&rest args)
+   (defun show-paren--off-screen+ (&rest _args)
      "Display matching line for off-screen paren."
      ;; (apply orig-fun args)
      (when (overlayp ov)
