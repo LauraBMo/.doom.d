@@ -3652,10 +3652,14 @@ and execute the src blocs of code in that process.
 (add-to-list 'load-path (expand-file-name "local/lisp/" doom-user-dir))
 
 (defun brust-latex-tangle-h (&rest _)
-  "Tangle the LaTeX chapters out of their own org file."
+  "Tangle the LaTeX chapters out of their own org file, and touch every target.
+Org leaves a target alone when its content did not change, so after an edit
+that changes no code the .el files stay older than the org source, and
+`brust-latex-load' would tangle again at every load.  Touching them settles it."
   (interactive)
-  (org-babel-tangle-file
-   (expand-file-name "local/lisp/brusts-latex-config.org" doom-user-dir)))
+  (dolist (file (org-babel-tangle-file
+                 (expand-file-name "local/lisp/brusts-latex-config.org" doom-user-dir)))
+    (set-file-times file)))
 
 ;; No save hook: `brust-latex-load' below re-tangles whenever the org source is newer
 ;; than its .el, so an edit is picked up at the next LaTeX load or `doom/reload' -- and a
