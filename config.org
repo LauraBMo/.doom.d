@@ -1803,8 +1803,8 @@ Insert color name from the list of supported colors or, via embark actions, inse
 (defun consult-colors-emacs (color)
   "Show a list of all supported colors for a particular frame.\
 
-You can insert the name (default), or insert or kill the hexadecimal or RGB value of the
-selected color (it needs embrack)."
+You can insert the name (default), or insert or kill the hexadecimal or RGB
+value of the selected color (it needs embrack)."
   (interactive
    (list (consult--read (list-colors-duplicates (defined-colors))
                         :prompt "Emacs color: "
@@ -1823,8 +1823,8 @@ selected color (it needs embrack)."
 (defun consult-colors-web (color)
   "Show a list of all CSS colors.\
 
-You can insert the name (default), or insert or kill the hexadecimal or RGB value of the
-selected color (it needs embrack)."
+You can insert the name (default), or insert or kill the hexadecimal or RGB
+value of the selected color (it needs embrack)."
   (interactive
    (list (consult--read (counsel-colors--web-list)
                         :prompt "Color: "
@@ -1853,13 +1853,15 @@ selected color (it needs embrack)."
 (defvar-local color-rgb-string-separator "," "SEPARATOR between numbers for RGB strings.")
 
 (defun color-name-to-rgb-string (NAME)
-  "Return the RGB value of color NAME as string \"num1,num2,num3\", with num between 0 and 1.
+  "Return the RGB value of color NAME as string \"num1,num2,num3\".
+Each num is between 0 and 1.
 Return nil if NAME does not designate a valid color."
   (when-let ((rgb (color-name-to-rgb NAME)))
     (numbers-to-string rgb color-rgb-string-separator)))
 
 (defun color-name-to-round-rgb-string (NAME)
-  "Returns the rounded RGB value of color as string \"num1,num2,num3\", with num between 0 and 1.
+  "Returns the rounded RGB value of color as string \"num1,num2,num3\".
+Each num is between 0 and 1.
 Return nil if NAME does not designate a valid color."
   (when-let ((rgb (color-name-to-rgb NAME)))
     (numbers-to-string (rounding-numbers rgb color-rgb-round-decimal-points)
@@ -1889,8 +1891,9 @@ Config using Doom emacs. For doomed users not using Doom, evaluate code in =(aft
     '(((color-name-to-round-rgb-string . "rRGB") . ("r" . "k"))
       ((color-name-to-rgb-string       . "RGB")  . ("R" . "K"))
       ((counsel-colors--hex            . "hex")  . ("h" . "H")))
-    "Cons list of ((fun . desc) . (bind_insert . bind_kill)) of functions converting a color name to some value.
-Used to define their `insert' and `kill-new' versions for embark actions.")
+    "Cons list of ((fun . desc) . (bind_insert . bind_kill)) of functions.
+Each converts a color name to some value.  Used to define their `insert' and
+`kill-new' versions for embark actions.")
 
   ;; Define `insert' versions
   (cl-loop for fun in embark-consult-color-functions-alist do
@@ -2048,7 +2051,8 @@ This command does the trick now: =(consult-dir--pick "In directory: ")=
 
 #+begin_src elisp
 (defun brust-apply-function-line-by-line (FUNCTION &rest ARGS)
-  "Executes function FUNCTION, from point-min, and moves forward one line. Repeat until end of buffer."
+  "Executes function FUNCTION, from point-min, and moves forward one line.
+Repeat until end of buffer."
   (save-excursion
     (goto-char (point-min))
     (while (not (eobp))
@@ -2166,10 +2170,12 @@ call without the definition — the same mechanism as the Ledger chapter.
 (defvar brust-math-software-buffers-prompts
   '(("*julia*"    . "^julia>")
     ("*singular*" . "^>"))
-  "List of cons with buffer names runing some math software and a regex for its promp string")
+  "List of cons with buffer names runing some math software.
+Each pairs the buffer name with a regex for its promp string")
 
 (defun brust-math-software-intangify-buffer-text (-regexp beg end)
-  "Set cursor-intangible property to all buffer text maching regular expresion `-regexp` between `beg` and  `end`"
+  "Set cursor-intangible property to all buffer text maching regular expresion.
+The regexp is `-regexp`, searched between `beg` and  `end`"
   (save-excursion
     (goto-char beg)
     (save-match-data
@@ -3668,9 +3674,10 @@ that changes no code the .el files stay older than the org source, and
 ;; spot this one, was dropped on 2026-11-07.
 
 (defun brust-latex-load (feature)
-  "Load the LaTeX chapter FEATURE, tangling the org source first if it is out of date.
-`load', not `require': the tangled files are plain collections of definitions with no
-`provide' form, and re-loading is what lets `M-x doom/reload' pick up chapter edits."
+  "Load the LaTeX chapter FEATURE, tangling the org source first if out of date.
+`load', not `require': the tangled files are plain collections of definitions
+with no `provide' form, and re-loading is what lets `M-x doom/reload' pick up
+chapter edits."
   (let* ((org (expand-file-name "local/lisp/brusts-latex-config.org" doom-user-dir))
          (el  (expand-file-name (format "local/lisp/%s.el" feature) doom-user-dir)))
     (when (or (not (file-exists-p el))
