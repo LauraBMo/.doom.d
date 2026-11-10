@@ -4975,7 +4975,7 @@ The behaviour lives in its own repo, [[file:~/src/lisp/claude-code-switch.el/][c
 (its README has the rules, =claude-code-switch-test.el= the cases).  It advises the
 three commands, not =claude-code-ide--start-session=, and takes the wrappers from
 =claude-code-switch-providers=, whose defaults are =claude-cl= and =claude-ds=.  The
-wrappers and =kaimon-slate --provider= share =~/.config/claude/provider-env.sh=.
+wrappers and =kaimon-session --provider= share =~/.config/claude/provider-env.sh=.
 
 #+begin_src elisp :tangle packages.el
 ;; Literal path: packages.el is read before config.el, so brust-local-src-lisp-dir
