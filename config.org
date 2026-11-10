@@ -6542,6 +6542,17 @@ For a git and github integration with emacs!
           :n "n" #'magit-section-forward-sibling
           :n "p" #'magit-section-backward-sibling)))
 #+END_SRC
+** SSH agent for git over SSH
+The daemon starts before GNOME's gcr agent socket exports =SSH_AUTH_SOCK= to systemd,
+and Doom's envvar file never carries it (=doom-env-deny=), so pushes from magit could not
+see the agent.  Fill it in only when unset and the socket exists.
+#+begin_src elisp
+(unless (getenv "SSH_AUTH_SOCK")
+  (let ((sock (expand-file-name "gcr/ssh" (getenv "XDG_RUNTIME_DIR"))))
+    (when (file-exists-p sock)
+      (setenv "SSH_AUTH_SOCK" sock))))
+#+end_src
+
 ** Org pandoc import
 
 Import any file to org mode
