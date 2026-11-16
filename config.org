@@ -1146,6 +1146,10 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
        ;; reads a bare cons as a buffer-local *variable*.  They belong inside the action.
        (vertico-buffer-display-action .
         (display-buffer-in-direction (direction . right) (window-width . 0.35))))
+      ;; SPC d T: rows are ~145 columns wide, so full width at the bottom.
+      (claude-code-switch-session buffer
+       (vertico-buffer-display-action .
+        (display-buffer-at-bottom (window-height . 0.4))))
       (symbol (vertico-sort-function . vertico-sort-alpha))
       (recentf reverse (vertico-count . 20))
       ;; Catch-all for categories with no entry of their own.  It has to be an entry:
@@ -4942,6 +4946,7 @@ the extra bindings are conveniences. Uses =ghostel= as the terminal backend.
          :desc "List sessions"        "l" #'claude-code-ide-list-sessions
          :desc "New session"          "n" #'claude-code-ide
          :desc "Resume session"       "r" #'claude-code-ide-resume
+         :desc "Sessions below here"  "T" #'claude-code-switch-list-all-sessions
          :desc "Continue session"     "c" #'claude-code-ide-continue
          :desc "Stop session"         "q" #'claude-code-ide-stop
          :desc "Send prompt"          "p" #'claude-code-ide-send-prompt
@@ -4983,6 +4988,10 @@ wrappers and =kaimon-session --provider= share =~/.config/claude/provider-env.sh
 (package! claude-code-switch
   :recipe (:local-repo "/home/laury/src/lisp/claude-code-switch.el"))
 #+end_src
+
+=SPC d T= (=claude-code-switch-list-all-sessions=) finds a session of any project below
+the current directory (=C-u=: below =~=), opens a file there and resumes it.  Its list
+is a vertico buffer at the bottom (see "Vertico multiform"); embark acts on it.
 
 #+begin_src elisp
 (use-package! claude-code-switch
