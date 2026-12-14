@@ -1187,6 +1187,52 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
        (vertico-sort-function . vertico-sort-alpha)))))
 #+end_src
 
+*** Minibuffer colours (toggle: =M-x brust-minibuffer-colors-mode=)
+
+Faces for vertico, orderless, marginalia and the prompt, computed from the current
+Doom theme's palette.  They live in a small theme of their own layered over the colour
+scheme, so turning the mode off disables that layer and the theme's own faces come back
+untouched.  The layer is re-applied on every theme switch.  To drop it for good, delete
+this subheading.
+
+#+begin_src elisp
+(deftheme brust-minibuffer-colors
+  "Minibuffer faces derived from the current Doom theme's palette.")
+
+(defun brust-minibuffer-colors--apply ()
+  "Recompute the minibuffer faces from the current theme and enable them."
+  (when (doom-color 'bg)                ; nil unless a Doom theme is loaded
+    (custom-theme-set-faces
+     'brust-minibuffer-colors
+     `(minibuffer-prompt ((t :foreground ,(doom-color 'magenta) :weight bold)))
+     `(vertico-current ((t :background ,(doom-blend 'blue 'bg 0.18)
+                           :weight bold :extend t)))
+     `(vertico-group-title ((t :foreground ,(doom-color 'orange)
+                               :weight bold :slant italic)))
+     `(vertico-group-separator ((t :foreground ,(doom-color 'orange)
+                                   :strike-through t)))
+     `(orderless-match-face-0 ((t :foreground ,(doom-color 'blue) :weight bold)))
+     `(orderless-match-face-1 ((t :foreground ,(doom-color 'magenta) :weight bold)))
+     `(orderless-match-face-2 ((t :foreground ,(doom-color 'green) :weight bold)))
+     `(orderless-match-face-3 ((t :foreground ,(doom-color 'yellow) :weight bold)))
+     `(marginalia-documentation ((t :foreground ,(doom-color 'comments) :slant italic)))
+     `(marginalia-date ((t :foreground ,(doom-color 'cyan))))
+     `(marginalia-size ((t :foreground ,(doom-color 'teal))))
+     `(marginalia-file-owner ((t :foreground ,(doom-color 'comments)))))
+    (enable-theme 'brust-minibuffer-colors)))
+
+(define-minor-mode brust-minibuffer-colors-mode
+  "Colour the minibuffer from the current Doom theme's palette."
+  :global t
+  (if brust-minibuffer-colors-mode
+      (progn (add-hook 'doom-load-theme-hook #'brust-minibuffer-colors--apply 90)
+             (brust-minibuffer-colors--apply))
+    (remove-hook 'doom-load-theme-hook #'brust-minibuffer-colors--apply)
+    (disable-theme 'brust-minibuffer-colors)))
+
+(brust-minibuffer-colors-mode +1)
+#+end_src
+
 ** File templates
 
 Doom's file templates are yasnippet snippets, and =+file-templates--expand= reaches them
