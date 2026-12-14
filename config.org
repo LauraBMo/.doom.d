@@ -4981,8 +4981,8 @@ in once).
 #+end_src
 
 *** Config
-Bound under =SPC d c= so it doesn't collide with =C-c o=/=C-c O=
-(ollama-buddy). The transient menu (=SPC a c c=) exposes everything else;
+Bound under =SPC d= so it doesn't collide with =C-c o=/=C-c O=
+(ollama-buddy). The transient menu (=SPC d m=) exposes everything else;
 the extra bindings are conveniences. Uses =ghostel= as the terminal backend.
 
 #+begin_src elisp
