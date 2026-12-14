@@ -1140,7 +1140,7 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
        (vertico-sort-function . vertico-sort-directories-first)
        (+vertico-transform-functions . +vertico-highlight-directory-fn)
        (:keymap . vertico-directory-map))
-      (buffer flat (vertico-cycle . t))
+      (buffer (vertico-cycle . t))
       (jinx buffer ,(lambda (_) (text-scale-set -1))
        ;; `direction'/`window-width' are not settings of their own: vertico-multiform
        ;; reads a bare cons as a buffer-local *variable*.  They belong inside the action.
@@ -1151,7 +1151,6 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
        (vertico-buffer-display-action .
         (display-buffer-at-bottom (window-height . 0.4))))
       (symbol (vertico-sort-function . vertico-sort-alpha))
-      (recentf reverse (vertico-count . 20))
       ;; Catch-all for categories with no entry of their own.  It has to be an entry:
       ;; `vertico-multiform--lookup' takes the first match, and this `setq' has already
       ;; thrown away whatever Doom added, so a category without one gets NO settings at
@@ -1171,7 +1170,7 @@ With prefix argument all files (hidden, .gitignoreds, ....) are shown as candida
       ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
       ;; (consult-ripgrep buffer
       ;;  (vertico-buffer-display-action . (display-buffer-reuse-window)))
-      (org-refile grid reverse indexed)
+      (org-refile indexed)
       (consult-imenu buffer indexed)
       ;; Keep Doom's own transform: Doom's `use-package! vertico-multiform :config'
       ;; contributes `+vertico-highlight-enabled-mode-fn' to this same entry, and the
