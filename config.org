@@ -3253,6 +3253,10 @@ from the browser instead of from Emacs.
 (after! org
   (setq org-latex-src-block-backend 'minted ; was `org-latex-listings', obsolete since Org 9.6
         org-latex-packages-alist '(("" "minted"))
+        ;; Previews splice that alist into their preamble; plain `latex' has no
+        ;; minted.sty (and no -shell-escape), so keep [PACKAGES] out of previews.
+        org-format-latex-header
+        (string-replace "[PACKAGES]" "[NO-PACKAGES]" org-format-latex-header)
         org-latex-minted-langs '((ess-julia "julia")
                                  (julia-vterm "julia"))
         org-latex-pdf-process
