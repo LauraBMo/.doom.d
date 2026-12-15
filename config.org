@@ -2481,6 +2481,8 @@ This is a remake and merge of =cycle-spacing=, =delete-blank-lines= and =xah-shr
    org-return-follows-link t
    org-hide-leading-stars nil
    org-ellipsis " ↴")
+  ;; Doom's org module forces 1.5 for preview images; 1.1 sits closer to text.
+  (plist-put org-format-latex-options :scale 1.1)
   ;; an `add-hook!' here re-set those two *global* defcustoms once
   ;; per org buffer, although they are already set a few lines above.  Removed.
   (map! :map org-mode-map
