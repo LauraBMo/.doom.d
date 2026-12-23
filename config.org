@@ -43,6 +43,9 @@ good ten seconds to do by hand.
   - [[#window-display][Window display]]
   - [[#killing-a-buffer-must-always-work][Killing a buffer must always work]]
   - [[#keeping-configelc-fresh][Keeping =config.elc= fresh]]
+- [[#emacsclient-server][Emacsclient server]]
+  - [[#frames-are-separate-instances][Frames are separate instances]]
+  - [[#ssh-agent-for-git-over-ssh][SSH agent for git over SSH]]
 - [[#mode-line][Mode Line]]
   - [[#doom-space][Doom space]]
   - [[#display-time][Display time]]
@@ -562,6 +565,29 @@ A pty is required because `--batch' implies `-q', which skips Doom's
 
 (add-hook 'emacs-startup-hook
           (lambda () (run-with-idle-timer 10 nil #'brust--compile-config-maybe-h)))
+#+end_src
+
+* Emacsclient server
+Emacs runs as a daemon; each =emacsclient= frame acts as a separate instance.
+
+** Frames are separate instances
+=s-w= (ace-window) offers only this frame's windows, and an open prompt stays in the
+frame that opened it.  Following the selected frame let zoom carry the minibuffer to
+another frame and back, unselected and too short.
+#+begin_src elisp
+(setq aw-scope 'frame
+      minibuffer-follows-selected-frame nil)
+#+end_src
+
+** SSH agent for git over SSH
+The daemon starts before GNOME's gcr agent socket exports =SSH_AUTH_SOCK= to systemd,
+and Doom's envvar file never carries it (=doom-env-deny=), so pushes from magit could not
+see the agent.  Fill it in only when unset and the socket exists.
+#+begin_src elisp
+(unless (getenv "SSH_AUTH_SOCK")
+  (let ((sock (expand-file-name "gcr/ssh" (getenv "XDG_RUNTIME_DIR"))))
+    (when (file-exists-p sock)
+      (setenv "SSH_AUTH_SOCK" sock))))
 #+end_src
 
 * Mode Line
@@ -5967,9 +5993,7 @@ FACE defaults to inheriting from default and highlight."
 * External modes
 ** Ace-window
 #+begin_src elisp
-(setq aw-keys '(?a ?s ?d ?f ?g ?h)
-      ;; Each emacsclient frame is its own project: s-w stays inside this frame.
-      aw-scope 'frame)
+(setq aw-keys '(?a ?s ?d ?f ?g ?h))
 #+end_src
 
 ** Avy
@@ -6605,16 +6629,6 @@ For a git and github integration with emacs!
           :n "n" #'magit-section-forward-sibling
           :n "p" #'magit-section-backward-sibling)))
 #+END_SRC
-** SSH agent for git over SSH
-The daemon starts before GNOME's gcr agent socket exports =SSH_AUTH_SOCK= to systemd,
-and Doom's envvar file never carries it (=doom-env-deny=), so pushes from magit could not
-see the agent.  Fill it in only when unset and the socket exists.
-#+begin_src elisp
-(unless (getenv "SSH_AUTH_SOCK")
-  (let ((sock (expand-file-name "gcr/ssh" (getenv "XDG_RUNTIME_DIR"))))
-    (when (file-exists-p sock)
-      (setenv "SSH_AUTH_SOCK" sock))))
-#+end_src
 
 ** Org pandoc import
 
