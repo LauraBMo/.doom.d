@@ -5967,7 +5967,9 @@ FACE defaults to inheriting from default and highlight."
 * External modes
 ** Ace-window
 #+begin_src elisp
-(setq aw-keys '(?a ?s ?d ?f ?g ?h))
+(setq aw-keys '(?a ?s ?d ?f ?g ?h)
+      ;; Each emacsclient frame is its own project: s-w stays inside this frame.
+      aw-scope 'frame)
 #+end_src
 
 ** Avy
