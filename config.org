@@ -4626,209 +4626,6 @@ up under the first name, each one but the last ending in a comma."
   (setq askai-ollama-host "http://localhost:11434")
   (setq askai-default-model "deepseek-coder"))
 #+end_src
-**** Role in ollama-buddy
-This section provides an Ollama-Buddy role specialized for Julia programming.
-It can generate documentation and tests for Julia code using the deepseek-coder model.
-
-Parked 2026-10-16: every =#+begin_src= in this section is now
-=:tangle no= until ollama-buddy is either adopted or dropped.  The =package!= declaration
-further down is parked too (2026-11-05: COMMENT heading, =:tangle no=): nothing used the
-package, so =doom sync= no longer builds it, and =doom sync --gc= would purge its repo.
-Parking also removes a startup cost: the =use-package!= was loading the package — and
-`org' with it — at every startup, since `:bind' alone does not imply `:defer'.
-
-***** Ollama-Buddy-julia
-****** COMMENT Get context function (for advenced use)
-Meanwhile, contex will be the selected text.
-
-#+begin_src elisp :tangle no
-;; Defined in ~/.config/emacs/.local/straight/repos/julia-emacs/julia-mode.el
-;;; Navigation
-;; based off python.el
-(defconst julia-beginning-of-defun-regex
-  (concat julia-function-regex "\\|"
-          julia-function-assignment-regex "\\|"
-          "\\_<macro\\_>")
-  "Regex matching beginning of Julia function or macro.")
-
-;; functions of form "function f(x)  end"
-(defconst julia-function-regex
-  (rx line-start (* (or space "@inline" "@noinline")) symbol-start
-      "function"
-      (1+ space)
-      ;; Don't highlight module names in function declarations:
-      (* (seq (1+ (or word (syntax symbol))) "."))
-      ;; The function name itself
-      (group (1+ (or word (syntax symbol))))))
-
-(defun ollama-buddy-julia--get-function-at-point ()
-  "Extract Julia function definition at point."
-  (save-excursion
-    (beginning-of-line)
-    (when (re-search-backward
-           julia-beginning-of-defun-regex
-           ;; "^\\(function\\|macro\\)\\s-+\\([^[:space:](]+\\)"
-           nil t)
-      (let ((start (point)))
-        (if (re-search-forward
-             jul
-             ;; "^\\(function\\|macro\\)\\s-+\\([^[:space:](]+\\)"
-             nil t)
-
-            (julia-end-of-block)
-          (buffer-substring start (point))))))
-
-  (defun ollama-buddy-julia--get-region-or-line ()
-    "Get selected region or current line."
-    (cond
-     ((use-region-p)
-      (buffer-substring (region-beginning) (region-end)))
-     (t
-      (thing-at-point 'line t))))
-
-  (if (derived-mode-p 'julia-mode)
-
-      (defun ollama-buddy-julia--get-context ()
-        "Get Julia function context at point or active region.
-Uses `julia-mode' navigation when available, falls back to region."
-        (if (use-region-p)
-            (buffer-substring-no-properties (region-beginning) (region-end))
-          (if (derived-mode-p 'julia-mode)
-              (save-excursion
-                (save-restriction
-                  (widen)
-                  (condition-case nil
-                      (progn
-                        (julia-beginning-of-defun)
-                        (let ((start (point)))
-                          (julia-end-of-defun)
-                          (buffer-substring-no-properties start (point))))
-                    (error
-                     (user-error "No Julia function found at point")))))
-            (user-error "Not in Julia mode and no active region"))))
-#+end_src
-****** Prompts strings
-#+begin_src elisp :tangle no
-(defgroup brust-ollama-buddy-julia nil
-  "AI-powered coding assistance for Julia using Ollama."
-  :group 'tools
-  :prefix "brust-ollama-buddy-julia-")
-
-;; (defcustom brust-ollama-buddy-julia-ollama-host "http://localhost:11434"
-;;   "Host URL for Ollama API."
-;;   :type 'string
-;;   :group 'brust-ollama-buddy-julia)
-
-(defcustom brust-ollama-buddy-julia-default-model "deepseek-coder:1.3b"
-  "Default Ollama model to use for code generation."
-  :type 'string
-  :group 'brust-ollama-buddy-julia)
-
-(defcustom brust-ollama-buddy-julia-system-prompt
-  "You are an expert Julia programmer specializing in scientific computing and numerical analysis.
-Provide concise, idiomatic Julia code following best practices.
-Always use the latest Julia syntax and standard library functions.
-
-KEY FOCUS AREAS:
-1. Performance optimization with type stability
-2. Memory efficiency and proper allocation patterns
-3. Multiple dispatch and generic programming
-4. Testing and documentation standards
-5. Package development best practices
-
-CODING GUIDELINES:
-- Use descriptive variable names following Julia conventions
-- Include proper docstrings with examples using triple quotes
-- Consider edge cases and error handling
-- Prefer standard library functions over custom implementations
-- Follow the official Julia Style Guide
-- Use multiple dispatch effectively
-- Ensure type stability for performance
-
-EXPLANATION STANDARDS:
-- Be precise and technical
-- Include relevant, runnable examples
-- Reference official Julia documentation when appropriate
-- Explain performance characteristics and tradeoffs
-- Highlight potential pitfalls and best practices
-"
-  "Default system prompt context for Julia code generation."
-  :type 'string
-  :group 'brust-ollama-buddy-julia)
-#+end_src
-
-***** COMMENT Ollama-Buddy
-#+begin_src elisp :tangle no
-;; Parked with the rest of this section.  To install it again, drop the COMMENT
-;; keyword from the heading and set this block back to `:tangle packages.el'.
-(package! ollama-buddy
-  :recipe (:host github :repo "captainflasmr/ollama-buddy"))
-#+end_src
-
-#+begin_src elisp :tangle no
-;;; Ollama Buddy Julia configuration
-(use-package! ollama-buddy
-  :bind
-  ("C-c o" . ollama-buddy-menu)
-  ("C-c O" . ollama-buddy-transient-menu-wrapper)
-  :config
-  ;; Optional: Set default model for all buffers
-  (setq ollama-buddy-default-model "deepseek-coder:1.3b"
-        ;; Optional: Set path to Ollama (if not default)
-        ;; ollama-buddy-ollama-host "http://localhost:11434"
-        ;; ollama-buddy-host "localhost"
-        ;; Optional: Enable context tracking
-        ollama-buddy-show-context-percentage t
-        ;; Optional: Enable debug mode if needed
-        ollama-buddy-debug-mode nil
-        ollama-buddy-supported-file-types
-        (append ollama-buddy-supported-file-types
-                '("\\.jl$" "\\.c$"))
-        ;; ollama-buddy-directory "~/.config/doom/local/lisp/ollama-boddy"
-        ;; ;; ollama-buddy-base-directory user-emacs-directory
-        ;; ollama-buddy-user-prompts-directory
-        ;; (expand-file-name "ollama-buddy-system-prompts" ollama-buddy-directory)
-        ;; ollama-buddy-sessions-directory
-        ;; (expand-file-name "ollama-buddy-sessions" ollama-buddy-directory)
-        ;; ollama-buddy-roles-directory
-        ;; (expand-file-name "ollama-buddy-presets" ollama-buddy-directory)
-        ;; ollama-buddy-modelfile-directory
-        ;; (expand-file-name "ollama-buddy-modelfiles" ollama-buddy-directory)
-        ;; ollama-buddy-awesome-local-dir
-        ;; (expand-file-name "awesome-chatgpt-prompts" ollama-buddy-directory)))
-        ))
-
-;; Julia mode specific configuration
-;; (after! julia-mode
-;;   ;; Ensure ollama-buddy is available in Julia buffers
-;;   (add-hook 'julia-mode-hook #'ollama-buddy-julia-setup))
-#+end_src
-
-#+begin_src elisp :tangle no
-;; Use the enhanced system prompt setting function
-(defun brust-julia-ai-setup nil
-  (ollama-buddy--set-system-prompt-with-metadata julia-ai-system-prompt "Julia (main) System" "programmer")
-  )
-
-
-#+end_src
-***** Ollama-Buddy roles
-See file [[file:local/lisp/ollama-boddy/ollama-buddy-presets/ollama-buddy--preset__julia-programmer.el][Julia programmer role]]. See below docs to fill a role.
-#+begin_src elisp :tangle no
-;; (open-chat
-;;  :key ?o ;; char or string
-;;  :description ;; string with description.
-;;  :model ;; string model's name.
-;;  :system ;; string with system-user prompt.
-;;  :prompt ;; string with prompt (final sent prompt is = :prompt + region)
-;;  :action ;; function passed to `funcall' with no arguments.
-;;  For new entries (new-action :key ...) a good option is
-;;  :action (lambda nil (ollama-buddy--send-with-command 'new-action)))
-;;  What it does is:
-;;  Calls model :model (or default) with prompt :prompt followed by text in region.
-;;  (region must be active). System prompt, parameters are set to :system and so
-;;  (or to current ones when not defined).
-#+end_src
 *** Discover
 =SPC SPC ?= is the same shape as the LaTeX menus (see the LaTeX chapter): the body string is
 empty and each group's first head carries a =:column=, so hydra draws and aligns the table
@@ -4991,6 +4788,127 @@ clone a second one.
 Where a doc buffer lands is the window policy's business rather than the
 package's: =julia-help-mode= is in =brust-in-place-modes=, and the mode map is
 given precedence over evil's normal state further down.
+
+** Ollama Buddy
+Chat and inline web search against the local Ollama server.  Port =11435=
+because =~/.bashrc= sets =OLLAMA_HOST="http://127.0.0.1:11435"= (the systemd
+=ollama.service= on 11434 serves no models).
+
+#+begin_src elisp :tangle packages.el
+(package! ollama-buddy
+  :recipe (:host github :repo "captainflasmr/ollama-buddy"))
+#+end_src
+
+=ollama-buddy-host= takes a bare hostname: the URL is built as
+="http://HOST:PORT/api/..."=, so no scheme here.  =ollama-buddy-default-model=
+stays nil: the package then picks the first model from =/api/tags=.
+
+Web search does not use Ollama's hosted API (paid, key required).  It goes to
+a local SearXNG container on =127.0.0.1:8888= (=searxng.service=, a rootless
+podman Quadlet unit; see =~/.laura_config.org=).  =ollama-buddy-web-search='s
+two fetch functions are overridden rather than just the endpoint variable,
+because SearXNG's JSON API is a GET with =?q=...&format=json=, not the POST
+JSON body ollama-buddy sends.  Both =@search(q)= and the =web_search= tool
+call these functions.
+
+#+begin_src elisp
+(require 'json)
+(require 'url-util)
+(defvar ollama-buddy-web-search-max-results)
+(defvar ollama-buddy-web-search--last-raw-results)
+
+(defcustom brust-ollama-web-search-searxng-url "http://127.0.0.1:8888"
+  "Base URL of the SearXNG instance used for ollama-buddy web search."
+  :type 'string
+  :group 'ollama-buddy)
+
+(defun brust-ollama-web-search--searxng-url (query)
+  "Return the SearXNG JSON search URL for QUERY."
+  (format "%s/search?q=%s&format=json&language=en-US"
+          (string-trim-right brust-ollama-web-search-searxng-url "/")
+          (url-hexify-string query)))
+
+(defun brust-ollama-web-search--searxng-parse (json)
+  "Parse SearXNG JSON string into ollama-buddy result alists.
+Each result is an alist with title, url and content keys, limited to
+`ollama-buddy-web-search-max-results'."
+  (let* ((json-object-type 'alist)
+         (json-array-type 'list)
+         (json-key-type 'symbol)
+         (results (alist-get 'results (json-read-from-string json))))
+    (seq-take
+     (mapcar (lambda (r)
+               `((title . ,(or (alist-get 'title r) ""))
+                 (url . ,(or (alist-get 'url r) ""))
+                 (content . ,(or (alist-get 'content r)
+                                 (alist-get 'snippet r) ""))))
+             results)
+     ollama-buddy-web-search-max-results)))
+
+(defun brust-ollama-web-search-sync (query)
+  "Fetch web search results for QUERY from SearXNG synchronously.
+Returns (t . results) or (nil . error), as
+`ollama-buddy-web-search--fetch-sync' expects."
+  (condition-case err
+      (with-temp-buffer
+        (url-insert-file-contents (brust-ollama-web-search--searxng-url query))
+        (let ((results (brust-ollama-web-search--searxng-parse
+                        (buffer-string))))
+          (setq ollama-buddy-web-search--last-raw-results results)
+          (if results
+              (cons t results)
+            (cons nil "No results found"))))
+    (error (cons nil (format "Request failed: %s" (error-message-string err))))))
+
+(defun brust-ollama-web-search-async (query callback)
+  "Fetch web search results for QUERY from SearXNG asynchronously.
+Call CALLBACK with (success results-or-error), as
+`ollama-buddy-web-search--fetch' expects."
+  (if (bound-and-true-p ollama-buddy-airplane-mode)
+      (message "✈ Airplane mode is active — web search is disabled")
+    (condition-case err
+        (url-retrieve
+         (brust-ollama-web-search--searxng-url query)
+         (lambda (status)
+           (if (plist-get status :error)
+               (funcall callback nil (format "Request failed: %s"
+                                             (prin1-to-string (plist-get status :error))))
+             (goto-char (point-min))
+             (if (re-search-forward "\r?\n\r?\n" nil t)
+                 (condition-case err
+                     (let ((results (brust-ollama-web-search--searxng-parse
+                                     (buffer-substring (point) (point-max)))))
+                       (setq ollama-buddy-web-search--last-raw-results results)
+                       (if results
+                           (funcall callback t results)
+                         (funcall callback nil "No results found")))
+                   (error (funcall callback nil
+                                   (format "Parse error: %s"
+                                           (error-message-string err)))))
+               (funcall callback nil "Invalid response format"))))
+         nil t t)
+      (error (funcall callback nil
+                      (format "Request failed: %s" (error-message-string err)))))))
+#+end_src
+
+#+begin_src elisp
+(use-package! ollama-buddy
+  :commands (ollama-buddy-role-transient-menu
+             ollama-buddy-transient-menu)
+  :init
+  (map! "C-c o" #'ollama-buddy-role-transient-menu
+        "C-c O" #'ollama-buddy-transient-menu)
+  :config
+  (setq ollama-buddy-host "127.0.0.1"
+        ollama-buddy-port 11435
+        ;; ollama-buddy-default-model "MY-OLLAMA-MODEL"
+        )
+  ;; Route @search(q) and the web_search tool to local SearXNG.
+  (advice-add 'ollama-buddy-web-search--fetch-sync :override
+              #'brust-ollama-web-search-sync)
+  (advice-add 'ollama-buddy-web-search--fetch :override
+              #'brust-ollama-web-search-async))
+#+end_src
 
 ** Claude Code
 Bridges the Claude Code CLI into Emacs via [[https://github.com/manzaltu/claude-code-ide.el][claude-code-ide.el]]
