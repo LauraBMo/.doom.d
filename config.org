@@ -4608,24 +4608,6 @@ up under the first name, each one but the last ending in a comma."
     (push (string-remove-suffix ", " line) lines)
     (concat (mapconcat #'identity (nreverse lines) "\n") "\n")))
 #+end_src
-*** IA for test and docs
-- Project-specific context awareness
-- Integration with Julia REPLs
-- Advanced template support
-- Batch processing for multiple functions
-**** COMMENT Raw 1st
-#+begin_src elisp :tangle no
-(package! askai
-  :recipe (:local-repo "~/.config/doom/" :files ("askai.el")))
-#+end_src
-
-#+begin_src elisp :tangle no
-(use-package! askai
-  :commands (askai-query askai-generate-tests askai-generate-docs askai-explain-error askai-optimize-code)
-  :config
-  (setq askai-ollama-host "http://localhost:11434")
-  (setq askai-default-model "deepseek-coder"))
-#+end_src
 *** Discover
 =SPC SPC ?= is the same shape as the LaTeX menus (see the LaTeX chapter): the body string is
 empty and each group's first head carries a =:column=, so hydra draws and aligns the table
@@ -4980,7 +4962,9 @@ wrappers and =kaimon-session --provider= share =~/.config/claude/provider-env.sh
 
 #+begin_src elisp :tangle packages.el
 ;; Literal path: packages.el is read before config.el, so brust-local-src-lisp-dir
-;; does not exist yet.  Switch to :host github once it is published.
+;; does not exist yet.  Repo is public (LauraBMo/claude-code-switch.el) but kept
+;; local on purpose: the ~/src checkout is what Emacs loads, so `doom sync -u'
+;; skips it as out-of-tree; update it with git pull.
 (package! claude-code-switch
   :recipe (:local-repo "/home/laury/src/lisp/claude-code-switch.el"))
 #+end_src
